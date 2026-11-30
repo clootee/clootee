@@ -450,8 +450,7 @@ function applyText() {
   $('ctxMarkActive').textContent = T('markActive');
   $('ctxMarkTesting').textContent = T('markTesting');
   $('ctxMarkCompleted').textContent = T('markCompleted');
-  $('ctxPrompts').textContent = T('ppTitle');
-  $('dirCtxPrompts').textContent = T('ppTitle');
+  $('ctxPrompts').textContent = T('projectPrompt');
   $('ctxRenameTitle').textContent = T('renameSession');
   $('ctxTraceStats').textContent = T('ctxTraceStats');
   $('ctxOpenWorkdir').textContent = T('ctxOpenWorkdir');
@@ -7996,12 +7995,7 @@ function bind() {
   $('ctxPrompts').addEventListener('click', () => {
     const id = ctxSession?.rootId;
     closeSessionCtxMenu();
-    openProjectPrompts(id);
-  });
-  $('dirCtxPrompts').addEventListener('click', () => {
-    const id = dirCtxOpt?.rootId;
-    closeDirCtxMenu();
-    openProjectPrompts(id);
+    editProjectPrompt(id);
   });
   $('ctxRenameTitle').addEventListener('click', ctxRenameTitle);
   $('ctxToggleFavorite').addEventListener('click', ctxToggleFavorite);
@@ -8009,6 +8003,14 @@ function bind() {
   $('ctxTraceStats').addEventListener('click', ctxOpenStats);
   $('ctxOpenWorkdir').addEventListener('click', ctxOpenWorkdir);
   $('favDirMoreBtn').addEventListener('click', toggleFavDirExpanded);
+  for (const id of ['rootSelect', 'workdirBar', 'rootMeta']) {
+    const el = document.getElementById(id); if (!el) continue;
+    el.addEventListener('contextmenu', e => {
+      const root = State.roots.find(r => r.id === State.rootId);
+      if (!root) return;
+      e.preventDefault(); openDirCtxMenu({ rootId: root.id, name: root.name }, e.clientX, e.clientY);
+    });
+  }
   $('projectPromptBtn').addEventListener('click', () => editProjectPrompt(State.rootId));
   $('dirCtxPrompt').addEventListener('click', () => {
     const id = dirCtxOpt?.rootId;
