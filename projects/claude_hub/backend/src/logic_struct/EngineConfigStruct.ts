@@ -263,6 +263,9 @@ function emptySlot(): ProviderSlot {
 
 export class EngineConfigStruct {
   private static _context = new AsyncLocalStorage<Partial<EnginesConfig>>();
+  static hasOverride(engine: keyof EnginesConfig): boolean {
+    return !!this._context.getStore()?.[engine];
+  }
   static withConfig<T>(config: Partial<EnginesConfig>, run: () => T): T {
     return this._context.run(config, run);
   }

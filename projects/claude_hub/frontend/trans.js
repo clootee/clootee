@@ -1,5 +1,8 @@
 // 国际化字典与翻译函数。至少支持 zh / en
 const DICT = {
+  sessionSettings: { en: 'Session settings', zh: '会话设置' },
+  followSystem: { en: 'Follow system settings', zh: '跟随系统设置' },
+  customSessionSettings: { en: 'Customize for this session', zh: '为此会话单独设置' },
   serverHealth: { en: 'Linux server', zh: 'Linux 服务器' },
   serverHealthLoading: { en: 'Reading status…', zh: '正在读取状态…' },
   serverHealthFailed: { en: 'Status unavailable · retrying', zh: '状态暂不可用 · 自动重试中' },

@@ -592,10 +592,18 @@ export class Server {
     app.get('/api/session/list-indexed', (req, res) =>
       this._wrapAsync(res, 'session.listIndexed', async () => this._redact(req, MultiEngine.visibleSessions(await SessionManager.listIndexedSessions()))),
     );
+    const sessionConfig = async (body: any) => body.config?.provider === 'clootee'
+      ? { ...body.config, apiKey: await ConsoleAccount.ensureToken() } : body.config;
     app.post('/api/session/create', (req, res) =>
-      this._wrap(res, 'session.create', () =>
-        MultiEngine.create(req.body.rootId, req.body.name, req.body.engine),
+      this._wrapAsync(res, 'session.create', async () =>
+        MultiEngine.create(req.body.rootId, req.body.name, req.body.engine, await sessionConfig(req.body)),
       ),
+    );
+    app.get('/api/session/settings', (req, res) =>
+      this._wrap(res, 'session.settings', () => MultiEngine.sessionSettings(String(req.query.id))),
+    );
+    app.post('/api/session/settings', (req, res) =>
+      this._wrapAsync(res, 'session.settings.save', async () => MultiEngine.saveSettings(req.body.id, req.body.engine, await sessionConfig(req.body))),
     );
     app.post('/api/session/engine', (req, res) =>
       this._wrap(res, 'session.engine', () =>

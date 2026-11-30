@@ -1,9 +1,12 @@
+import { EngineProviderConfig } from '../models/Types';
+
 export type SessionStatus = 'active' | 'testing' | 'completed';
 
 const STATUSES: SessionStatus[] = ['active', 'testing', 'completed'];
 const MAX_PINNED = 3;
 
 export interface SessionMetaEntry {
+  engineConfig?: EngineProviderConfig;
   promptCache?: '1h' | '5m' | 'off';
   promptCacheConfirmed?: boolean;
   pinned: boolean;
@@ -17,6 +20,15 @@ export interface SessionMetaEntry {
 }
 
 export class SessionMetaStruct {
+  static setEngineConfig(id: string, config: EngineProviderConfig | null): void {
+    const all = this._read();
+    const entry = all[id] || this._blank();
+    if (config) entry.engineConfig = config;
+    else delete entry.engineConfig;
+    all[id] = entry;
+    this._write(all);
+  }
+
   static setPromptCache(id: string, mode: '1h' | '5m' | 'off', confirmed: boolean): void {
     if (!id) throw new Error('Invalid session id');
     const all = this._read();

@@ -189,6 +189,36 @@ test('named engine infrastructure', async t => {
       assert.equal(SessionManager.getSession(codex.id).engine,'codex');
       assert.deepEqual(SessionManager.getSession(codex.id).tasks.map(t=>t.prompt),['Only Codex']);
     });
+    await t.test('single-session settings follow, override, migrate and reset independently', () => {
+      for (const engine of ['claude', 'codex', 'antigravity']) {
+        const before = EngineConfig.get()[engine];
+        const session = MultiEngine.create(root.id, '', engine);
+        const other = MultiEngine.create(root.id, '', engine);
+        const read = s => MultiEngine.withSession(s, () => EngineConfig.get()[engine]);
+        assert.deepEqual(read(session), before);
+        assert.throws(() => MultiEngine.saveSettings(session.id, 'multi', config(3)), /fixed/);
+        assert.throws(() => SessionManager.setEngine(session.id, engine === 'claude' ? 'codex' : 'claude'), /fixed/);
+        MultiEngine.saveSettings(session.id, engine, config(3));
+        assert.deepEqual(read(session), config(3));
+        assert.deepEqual(read(other), before);
+        MultiEngine.withSession(session, () => {
+          const args = engine === 'antigravity'
+            ? load('logic_realize/AntigravityProfile').AntigravityProfile.launch(read(session)).args
+            : engine === 'claude'
+              ? load('logic_realize/ClaudeRunner').ClaudeRunner._buildArgs(session, rootDir)
+              : load('logic_realize/CodexRunner').CodexRunner._buildArgs(session, rootDir);
+          assert.ok(args.includes(config(3).model));
+          assert.ok(args.includes(engine === 'codex' ? 'model_reasoning_effort=high' : 'high'));
+          if (engine === 'codex') assert.ok(args.includes('model_provider="divide"'));
+        });
+        assert.ok(!JSON.stringify(SessionManager.getSession(session.id)).includes(config(3).apiKey));
+        TaskQueue._reconcileSessionId(session.id, 'first-' + engine);
+        TaskQueue._reconcileSessionId(session.id, 'next-' + engine);
+        assert.deepEqual(MultiEngine.sessionSettings(session.id).config, config(3));
+        MultiEngine.saveSettings(root.id + ':next-' + engine, engine, null);
+        assert.deepEqual(read(SessionManager.getSession(session.id)), before);
+      }
+    });
     let first, members;
     await t.test('creates three isolated directories, copies case variants and applies shared prompts', () => {
       const events=[]; const broadcast=EventBus.broadcast; EventBus.broadcast=e=>events.push(e);
@@ -197,6 +227,7 @@ test('named engine infrastructure', async t => {
       assert.equal(events[0].session.multiParent,true); assert.equal(events[0].session.rootId,root.id);
       members = MultiEngine.members(first.id);
       assert.equal(members.length, 3);
+      assert.throws(() => MultiEngine.saveSettings(first.id, first.engine, config(1)), /fixed/);
       assert.throws(() => SessionManager.setEngine(first.id, 'claude'), /engine is fixed/); assert.equal(new Set(members.map(s => s.id)).size, 3);
       assert.deepEqual(members.map(s => s.multiName), entries.map(e => e.name));
       members.forEach((s, i) => {

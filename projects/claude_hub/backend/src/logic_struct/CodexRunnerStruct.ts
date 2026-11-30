@@ -202,7 +202,7 @@ export class CodexRunnerStruct {
       useShell,
       AppConfig.ENGINE_SILENCE_WARN_MS,
       { ...ExternalEnv.build(RootManager.ensureExternalApi(session.rootId), session.id),
-        ...(session.multiGroup && EngineConfig.get().codex.provider !== 'official' ? { CLOOTEE_DIVIDE_KEY: KimiProxy.registerEngine(EngineConfig.get().codex) } : {}) },
+        ...((session.multiGroup || EngineConfig.hasOverride('codex')) && EngineConfig.get().codex.provider !== 'official' ? { CLOOTEE_DIVIDE_KEY: KimiProxy.registerEngine(EngineConfig.get().codex) } : {}) },
     );
     return handle;
   }

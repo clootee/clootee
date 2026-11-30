@@ -14,6 +14,8 @@ export class SessionMeta extends SessionMetaStruct {
   }
 
   protected static _write(all: Record<string, SessionMetaEntry>): void {
-    fs.writeFileSync(Paths.SESSION_META_FILE, JSON.stringify(all, null, 2), 'utf8');
+    const temp = Paths.SESSION_META_FILE + '.tmp';
+    fs.writeFileSync(temp, JSON.stringify(all, null, 2), { mode: 0o600 });
+    fs.renameSync(temp, Paths.SESSION_META_FILE);
   }
 }

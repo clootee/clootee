@@ -223,7 +223,7 @@ export class TaskQueue extends TaskQueueStruct {
     if (session.claudeSessionId === realId) return;
     const oldTraceId = this._traceSessionId(sessionId); // 校正前的轨迹文件（草稿 id）
     session.claudeSessionId = realId;
-    SessionMeta.migrate(session.id, `${session.rootId}:${realId}`);
+    SessionMeta.migrate(oldTraceId, `${session.rootId}:${realId}`);
     // 首跑前几条事件写在草稿文件里，这里并入真实 uuid 的轨迹文件，保证一个会话一份完整轨迹
     TraceStore.migrate(oldTraceId, `${session.rootId}:${realId}`);
     SessionManager.saveSession(session);

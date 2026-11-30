@@ -45,7 +45,8 @@ export class CodexRunner extends CodexRunnerStruct {
     }
     // 模型与思考强度：设置里选定则覆盖；为空=自动（沿用 codex config.toml）
     const cfg = EngineConfig.get().codex;
-    if (session.multiGroup) {
+    const isolated = session.multiGroup || EngineConfig.hasOverride('codex');
+    if (isolated) {
       if (cfg.provider === 'official') common.push('-c', 'model_provider="openai"');
       else {
         common.push('-c', 'model_provider="divide"', '-c', 'model_providers.divide.name="Multi engine"',
@@ -55,7 +56,7 @@ export class CodexRunner extends CodexRunnerStruct {
         // Token is passed only through the child environment, never through CLI arguments.
       }
     }
-    const model = (cfg.model || (session.multiGroup && cfg.provider === 'official' ? CODEX_DEFAULT_MODEL : '')).trim();
+    const model = (cfg.model || (isolated && cfg.provider === 'official' ? CODEX_DEFAULT_MODEL : '')).trim();
     if (model) common.push('-m', model);
     // codex 没有 --effort，走 `-c model_reasoning_effort=<level>` 覆盖 config.toml。
     // 它只认 low/medium/high，故 xhigh/max 按 EFFORT_LEVELS 的映射降级到 high。

@@ -12,6 +12,7 @@ import { SignatureCache } from '../helper/SignatureCache';
 import { Ids } from '../helper/Ids';
 import { Engine, EngineProviderConfig, MultiEngineEntry, Session } from '../models/Types';
 import { Settings } from './Settings';
+import { SessionMeta } from './SessionMeta';
 import { SessionManager } from './SessionManager';
 import { RootManager } from './RootManager';
 import { ProjectPrompt } from './ProjectPrompt';
@@ -167,14 +168,32 @@ export class MultiEngine {
     fs.chmodSync(file, 0o600);
     return file;
   }
+  static sessionSettings(id: string) {
+    const s = SessionManager.getSession(id);
+    if (s.multiGroup) throw new Error('Multi-engine session settings are fixed');
+    return { engine: s.engine, config: SessionMeta.getAll()[SessionManager.canonicalKey(s)]?.engineConfig || null };
+  }
+  static saveSettings(id: string, engine: Session['engine'], config: unknown) {
+    const s = SessionManager.getSession(id);
+    if (s.multiGroup || s.engine !== engine) throw new Error('Session engine is fixed');
+    SessionMeta.setEngineConfig(SessionManager.canonicalKey(s), config === null ? null : MultiEngineSettings.providerConfig(engine, config));
+    return { saved: true };
+  }
   static withSession<T>(s: Session, run: () => T): T {
     const m = this.config(s);
     if (s.multiGroup && !m) throw new Error('Multi-engine configuration unavailable');
     // Always enter a fresh context: a completion callback can start a different engine.
-    return EngineConfig.withConfig(m ? { [m.engine]: m.config } : {}, run);
+    const config = m?.config || SessionMeta.getAll()[SessionManager.canonicalKey(s)]?.engineConfig;
+    return EngineConfig.withConfig(config ? { [s.engine]: config } : {}, run);
   }
-  static create(rootId: string, name: string, engine?: Session['engine'] | 'multi'): Session {
-    if (engine !== 'multi') return SessionManager.createSession(rootId, name, engine);
+  static create(rootId: string, name: string, engine?: Session['engine'] | 'multi', config?: unknown): Session {
+    if (config != null && !['claude', 'codex', 'antigravity'].includes(engine || '')) throw new Error('Invalid session engine');
+    if (engine !== 'multi') {
+      const override = config == null ? null : MultiEngineSettings.providerConfig(engine!, config);
+      const session = SessionManager.createSession(rootId, name, engine);
+      if (override) SessionMeta.setEngineConfig(session.id, override);
+      return session;
+    }
     const setting = Settings.get().multiEngine;
     if (!setting.enabled) throw new Error('请先在设置中启用多引擎 / Enable multiple engines in Settings first');
     rootId = this.parentRoot(rootId);

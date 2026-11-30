@@ -37,7 +37,7 @@ export class ClaudeRunner extends ClaudeRunnerStruct {
     // 所以切回原版绝不会把第三方的模型 id 传给 CLI。
     const cfg = EngineConfig.get().claude;
     const cacheMode = session.costHelper?.cache || CostPolicy.cache(Settings.get(), session.promptCache, SUBSCRIPTION_PROVIDERS.includes(cfg.provider));
-    args.push('--settings', session.multiGroup ? MultiEngine.claudeSettings(session, { ...PromptCache.settings(cacheMode), env: { ...Object.fromEntries(MANAGED_ENV_KEYS.map(k => [k, ''])), ...EngineConfig.claudeEnv() } }) : JSON.stringify(PromptCache.settings(cacheMode)));
+    args.push('--settings', (session.multiGroup || EngineConfig.hasOverride('claude')) ? MultiEngine.claudeSettings(session, { ...PromptCache.settings(cacheMode), env: { ...Object.fromEntries(MANAGED_ENV_KEYS.map(k => [k, ''])), ...EngineConfig.claudeEnv() } }) : JSON.stringify(PromptCache.settings(cacheMode)));
     const model = (session.costHelper?.model || cfg.model || '').trim();
     if (model) args.push('--model', model);
     const effort = (cfg.effort || '').trim();

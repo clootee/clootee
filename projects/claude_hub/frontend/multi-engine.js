@@ -224,8 +224,8 @@ const MultiUi = {
     }
     return saved.current[engine];
   },
-  addRow(entry) {
-    const parent = $('multiEngineRows'); if (parent.children.length >= 10) return;
+  addRow(entry, sessionEditor) {
+    const parent = sessionEditor?.host || $('multiEngineRows'); if (parent.children.length >= 10) return;
     const card = document.createElement('fieldset'); card.className = 'multi-engine-card';
     const fields = {};
     const input = (key, type = 'text') => {
@@ -233,25 +233,30 @@ const MultiUi = {
       const el = document.createElement('input'); el.type = type; el.className = 'sx-input'; el.autocomplete = 'off';
       label.append(el); card.append(label); fields[key] = el; return el;
     };
-    input('name').value = entry?.name || '';
-    fields.name.pattern = '[A-Za-z][A-Za-z0-9_]{0,39}'; fields.name.maxLength = 40; fields.name.required = true;
-    const hint = document.createElement('div'); hint.className = 'sx-note'; hint.textContent = this.text('nameNote'); card.append(hint);
+    if (!sessionEditor) {
+      input('name').value = entry?.name || '';
+      fields.name.pattern = '[A-Za-z][A-Za-z0-9_]{0,39}'; fields.name.maxLength = 40; fields.name.required = true;
+      const hint = document.createElement('div'); hint.className = 'sx-note'; hint.textContent = this.text('nameNote'); card.append(hint);
+    }
     const select = (key) => {
       const label = document.createElement('label'); label.textContent = this.text(key);
-      const el = document.createElement('select'); el.className = 'sx-input'; label.append(el); card.append(label); fields[key] = el; return el;
+      const el = document.createElement('select'); el.className = 'sx-input'; el.setAttribute('aria-label', this.text(key)); label.append(el); card.append(label); fields[key] = el; return el;
     };
-    const participation = document.createElement('label');
-    const enabled = document.createElement('input'); enabled.type = 'checkbox'; enabled.checked = entry?.enabled !== false;
-    participation.append(enabled, ' ' + this.text('participate')); card.prepend(participation); fields.enabled = enabled;
+    if (!sessionEditor) {
+      const participation = document.createElement('label');
+      const enabled = document.createElement('input'); enabled.type = 'checkbox'; enabled.checked = entry?.enabled !== false;
+      participation.append(enabled, ' ' + this.text('participate')); card.prepend(participation); fields.enabled = enabled;
+    }
     const engine = select('engine');
     for (const id of this.engineIds) engine.add(new Option(engineLabel(id), id));
     engine.value = entry?.engine || 'codex';
+    if (sessionEditor) engine.parentElement.remove();
     const provider = select('provider');
     const populate = (wanted) => {
       const previous = wanted || provider.value || entry?.config?.provider || 'official';
       provider.replaceChildren();
       const source = $(engine.value + 'ProviderSelect');
-      for (const option of source.options) provider.add(new Option(option.textContent, option.value));
+      for (const option of sessionEditor?.providers || source.options) provider.add(new Option(option.textContent, option.value));
       if (!Array.from(provider.options).some(o => o.value === previous)) provider.add(new Option(previous, previous));
       provider.value = previous;
       update();
@@ -280,7 +285,7 @@ const MultiUi = {
       choices.add(new Option(this.text('manualModel'), manualValue));
       choices.value = selected || (provider.value === 'official' ? '' : manualValue);
       modelInput.value = selected || '';
-      const empty = !card.multiModels.length && !selected && engine.value !== 'antigravity';
+      const empty = !sessionEditor && !card.multiModels.length && !selected && engine.value !== 'antigravity';
       modelTitle.hidden = empty;
       choices.hidden = empty;
       modelInput.hidden = empty || choices.value !== manualValue;
@@ -303,9 +308,10 @@ const MultiUi = {
     };
     const update = () => {
       fields.modelsUrl.parentElement.hidden = provider.value !== 'custom';
-      fields.key.parentElement.hidden = provider.value === 'official';
+      const needsKey = provider.value !== 'official' && !(sessionEditor && provider.value === 'clootee');
+      fields.key.parentElement.hidden = !needsKey;
       fields.base.parentElement.hidden = provider.value !== 'custom';
-      fields.key.required = provider.value !== 'official'; fields.base.required = provider.value === 'custom';
+      fields.key.required = needsKey; fields.base.required = provider.value === 'custom';
       fields.model.required = provider.value !== 'official';
     };
     let currentEngine = engine.value;
@@ -355,9 +361,9 @@ const MultiUi = {
       const targetProvider = provider.value;
       card.disabled = true; card.dataset.loading = 'true'; say(this.text('loadingConfig'), 'loading');
       try {
-        const saved = await this.savedConfigurations();
+        const saved = sessionEditor?.saved || await this.savedConfigurations();
         if (!card.isConnected) return;
-        const current = this.currentConfiguration(targetEngine, saved);
+        const current = sessionEditor ? saved.current[targetEngine] : this.currentConfiguration(targetEngine, saved);
         const wanted = engineChanged ? lastProviders.get(targetEngine) || current.provider : targetProvider;
         const config = drafts.get(targetEngine + ':' + wanted)
           || (current.provider === wanted ? current : saved.slots[targetEngine][wanted])
@@ -378,8 +384,68 @@ const MultiUi = {
     fields.modelsUrl.value = entry?.config?.modelsUrl || '';
     setChoices(entry?.config?.models || [], entry?.config?.model || '');
     modelBox.append(status);
-    const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn'; remove.textContent = this.text('remove'); remove.onclick = () => { cancelModels(); card.remove(); }; card.append(remove);
+    if (!sessionEditor) {
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn'; remove.textContent = this.text('remove'); remove.onclick = () => { cancelModels(); card.remove(); }; card.append(remove);
+    }
     card.multiFields = fields; effort.value = entry?.config?.effort || ''; parent.append(card);
+    card.readConfig = readConfig;
+    return card;
+  },
+  canConfigure(session) {
+    return !!session && !session.locked && !session.multiGroup && !session.multiParent && this.engineIds.includes(session.engine);
+  },
+  async openSessionSettings(session) {
+    if (!this.canConfigure(session)) return;
+    const { id, engine } = session;
+    const draft = isFavoriteDraftId(id);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'message-link-dialog';
+    dialog.setAttribute('aria-label', T('sessionSettings'));
+    dialog.innerHTML = `<div class="ml-head"><h3></h3><button class="ml-close" type="button">×</button></div>
+      <select class="sx-input"></select><div class="session-config-fields"></div>
+      <p class="ml-status" role="status"></p><div class="ml-primary"><button class="ml-action ml-download" disabled></button></div>`;
+    dialog.querySelector('h3').textContent = T('sessionSettings') + ' · ' + engineLabel(engine);
+    const close = dialog.querySelector('.ml-close');
+    close.setAttribute('aria-label', T('close')); close.onclick = () => dialog.close();
+    const mode = dialog.querySelector('select'), host = dialog.querySelector('.session-config-fields');
+    mode.setAttribute('aria-label', T('sessionSettings'));
+    mode.add(new Option(T('followSystem'), 'system'));
+    mode.add(new Option(T('customSessionSettings'), 'custom'));
+    mode.disabled = true;
+    const save = dialog.querySelector('.ml-action'), status = dialog.querySelector('.ml-status');
+    save.textContent = T('save'); status.textContent = this.text('loadingConfig');
+    document.body.append(dialog); dialog.showModal();
+    let card;
+    dialog.onclose = () => { card?.abortModels(); dialog.remove(); };
+    try {
+      const [detail, current, slots, catalog] = await Promise.all([
+        draft ? { config: session.engineConfig } : api('/api/session/settings?id=' + encodeURIComponent(id)),
+        api('/api/engine/config'), api('/api/engine/slots?engine=' + engine), api('/api/engine/providers'),
+      ]);
+      if (!dialog.open) return;
+      const providers = catalog.providers.filter(p => !p.engines || p.engines.includes(engine))
+        .map(p => new Option(providerLabel(p.id, p.label), p.id));
+      const saved = { current, slots: { [engine]: slots.slots } };
+      card = this.addRow({ engine, config: detail.config || current[engine] }, { host, providers, saved });
+      mode.value = detail.config ? 'custom' : 'system';
+      mode.onchange = () => { host.hidden = mode.value === 'system'; if (host.hidden) card.abortModels(); };
+      mode.onchange(); mode.disabled = false; save.disabled = false; status.textContent = '';
+      save.onclick = async () => {
+        try {
+          const custom = mode.value === 'custom';
+          if (custom && (card.dataset.loading || card.dataset.modelsLoading)) throw new Error(this.text('loadingConfig'));
+          if (custom && Array.from(card.elements).some(el => !el.reportValidity())) return;
+          const config = custom ? card.readConfig() : null;
+          save.disabled = true;
+          if (draft) {
+            for (const row of [session, State.session, ...State.sessions, ...State.favoriteSessions]) {
+              if (row?.id === id) row.engineConfig = config;
+            }
+          } else await api('/api/session/settings', { id, engine, config });
+          dialog.close();
+        } catch (e) { status.textContent = e.message; save.disabled = false; }
+      };
+    } catch (e) { status.textContent = e.message; }
   },
   collect() {
     const enabled = $('multiEngineEnabled').checked;

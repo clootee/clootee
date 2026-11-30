@@ -968,6 +968,7 @@
       <button class="ctx-item ctx-status" data-status="completed" id="ctxMarkCompleted"></button>
       <div class="ctx-sep"></div>
       <button id="ctxPrompts" class="ctx-item"></button>
+      <button id="ctxSessionSettings" class="ctx-item" hidden></button>
       <button id="ctxRenameTitle" class="ctx-item"></button>
       <button id="ctxToggleFavorite" class="ctx-item"></button>
       <button id="ctxTogglePinned" class="ctx-item"></button>
@@ -983,10 +984,6 @@
         <button id="drawerBtn" class="icon-btn drawer-btn" aria-label="menu">☰</button>
         <span class="title" id="sessionTitle">—</span>
         <span class="badge paused" id="pausedBadge" style="display:none"></span>
-        <!-- 引擎：草稿(未开始)可选，开始后锁定为徽章 -->
-        <select id="engineSelect" class="engine-select" style="display:none"></select>
-
-        <span class="engine-badge" id="engineBadge" style="display:none"></span>
         <span class="spacer"></span>
         <button id="aiCollapseBtn" class="icon-btn ai-collapse-btn" aria-label="collapse AI messages" style="display:none"></button>
         <button id="filesBtn" class="icon-btn files-btn" aria-label="files" title="files">📁</button>
@@ -1047,6 +1044,7 @@
           <button id="uploadBtn" class="sm" title="">📎</button>
           <input type="file" id="fileInput" multiple hidden />
           <button id="shotBtn" class="sm" title="">📷</button>
+          <button id="sessionSettingsBtn" class="sm" type="button" hidden>⚙</button>
           <button id="stopBtn" class="warn sm"></button>
           <button id="pauseBtn" class="danger sm" style="display:none"></button>
           <span class="spacer"></span>
@@ -1314,7 +1312,7 @@
     </div>
   </dialog>
 
-  <script src="trans.js?v=20261126agy2"></script>
+  <script src="trans.js?v=20261130session"></script>
   <script src="workspace.js?v=20261029sessionfix"></script>
   <script src="rootwizard.js?v=20261110permission"></script>
   <script src="health.js?v=20261104runtime"></script>
@@ -1336,8 +1334,8 @@
   <script src="cost-optimization.js?v=20261125compact"></script>
   <script src="session-limit.js?v=20261016c"></script>
   <script src="engine-recovery.js?v=20261126agy2"></script>
-  <script src="multi-engine.js?v=20261126instances"></script>
+  <script src="multi-engine.js?v=20261130session"></script>
   <script src="project-prompts.js?v=3150"></script>
-  <script src="app.js?v=20261126agy3"></script>
+  <script src="app.js?v=20261130session"></script>
 </body>
 </html>

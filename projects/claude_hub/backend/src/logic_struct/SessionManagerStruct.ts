@@ -99,7 +99,7 @@ export class SessionManagerStruct {
   // 读取键与写入键一致，都走「规范键」；`meta[s.id]` 只作历史遗留（草稿键上的旧标注）兜底。
   private static _withMeta(sessions: Session[], meta = SessionMeta.getAll()): Session[] {
     return sessions.map((s) => {
-      const own = meta[this._canonicalKey(s)] || meta[s.id];
+      const own = meta[this.canonicalKey(s)] || meta[s.id];
       const parentKey = MultiEngine.metaKey(s);
       const e = (parentKey && meta[parentKey]) || own;
       return {
@@ -128,14 +128,14 @@ export class SessionManagerStruct {
   // 同一个会话在首跑前后有两个可用 id（草稿 id 与自然 id，两者都能 getSession 到），
   // 若标注按调用方传来的 id 直接记账，就会给同一会话写出两条 meta —— 收藏夹遍历 meta 键，
   // 于是同一个会话出现两遍。故所有读写 meta 的入口统一收敛到这一个键。
-  private static _canonicalKey(s: Session): string {
+  static canonicalKey(s: Session): string {
     return s.claudeSessionId ? `${s.rootId}:${s.claudeSessionId}` : s.id;
   }
 
   // 置顶 / 取消置顶（最多同时 3 个，超出时淘汰最早置顶的一个）
   static setPinned(id: string, pinned: boolean): Session {
     if (!id) throw new Error(`setPinned: invalid id=${id}`);
-    SessionMeta.setPinned(this._canonicalKey(this.getSession(id)), pinned);
+    SessionMeta.setPinned(this.canonicalKey(this.getSession(id)), pinned);
     return this.getSession(id);
   }
 
@@ -173,7 +173,7 @@ export class SessionManagerStruct {
         }
         const s = this._getSessionSafe(id, meta); // 会话已删/根目录不可达 → 跳过这条陈旧标记
         if (!s) continue;
-        const key = this._canonicalKey(s);
+        const key = this.canonicalKey(s);
         if (seen.has(key)) continue;
         seen.add(key);
         const row = { ...s, id: this._listId(s) };
@@ -190,25 +190,25 @@ export class SessionManagerStruct {
   // 给会话打上「全部目录」索引标记（新建会话时调用；已标记的保持首次时间不变）
   static markIndexed(id: string): void {
     if (!id) throw new Error(`markIndexed: invalid id=${id}`);
-    SessionMeta.setIndexed(this._canonicalKey(this.getSession(id)), Date.now());
+    SessionMeta.setIndexed(this.canonicalKey(this.getSession(id)), Date.now());
   }
 
   static setFavorite(id: string, favorite: boolean): Session {
     if (!id) throw new Error(`setFavorite: invalid id=${id}`);
-    SessionMeta.setFavorite(this._canonicalKey(this.getSession(id)), favorite);
+    SessionMeta.setFavorite(this.canonicalKey(this.getSession(id)), favorite);
     return this.getSession(id);
   }
 
   // 手动标记状态：活跃 / 待测试 / 已完成，任意状态可直接互相切换
   static setStatus(id: string, status: SessionStatus): Session {
     if (!id) throw new Error(`setStatus: invalid id=${id}`);
-    SessionMeta.setStatus(this._canonicalKey(this.getSession(id)), status);
+    SessionMeta.setStatus(this.canonicalKey(this.getSession(id)), status);
     return this.getSession(id);
   }
 
   static setTitle(id: string, title: string): Session {
     if (!id) throw new Error(`setTitle: invalid id=${id}`);
-    SessionMeta.setTitle(this._canonicalKey(this.getSession(id)), title);
+    SessionMeta.setTitle(this.canonicalKey(this.getSession(id)), title);
     return this.getSession(id);
   }
 
@@ -220,7 +220,7 @@ export class SessionManagerStruct {
     s.promptCache = mode;
     s.promptCacheConfirmed = true;
     this.saveSession(s);
-    SessionMeta.setPromptCache(this._canonicalKey(s), mode, true);
+    SessionMeta.setPromptCache(this.canonicalKey(s), mode, true);
     EventBus.broadcast({ kind: 'session', session: s });
     return s;
   }
@@ -256,17 +256,9 @@ export class SessionManagerStruct {
     return session;
   }
 
-  // 设置草稿会话的引擎（仅在会话尚未开始时允许：无 claudeSessionId 且无任务）。
-  // 一旦开始（有引擎会话 id 或已入队任务）即锁定，拒绝修改。
   static setEngine(id: string, engine: Engine): Session {
-    if (!id) throw new Error(`setEngine: invalid id=${id}`);
-    if (engine !== 'claude' && engine !== 'codex' && engine !== 'antigravity') throw new Error(`setEngine: invalid engine=${engine}`);
     const session = this.getSession(id);
-    if (session.multiGroup) throw new Error('多引擎会话的引擎已固定 / Multi-engine session engine is fixed');
-    if (session.claudeSessionId || (session.tasks && session.tasks.length > 0))
-      throw new Error('setEngine: session already started, engine locked');
-    session.engine = engine;
-    this.saveSession(session);
+    if (session.multiGroup || session.engine !== engine) throw new Error('会话引擎已固定 / Session engine is fixed');
     return session;
   }
 
@@ -344,7 +336,7 @@ export class SessionManagerStruct {
     if (agy && agy.id !== id) this._del(agy.id);
     this._del(id);
     SessionMeta.remove(id);
-    if (s) SessionMeta.remove(this._canonicalKey(s)); // 顺带清掉另一个 id 上的历史标注
+    if (s) SessionMeta.remove(this.canonicalKey(s)); // 顺带清掉另一个 id 上的历史标注
   }
 
   // 批量删除会话：逐个删除，单个失败不影响其余（迭代与容错细节交 realize）
@@ -382,7 +374,7 @@ export class SessionManagerStruct {
   private static _normalizeMeta(sessions: Session[]): void {
     let merged = 0;
     for (const s of sessions) {
-      const key = this._canonicalKey(s);
+      const key = this.canonicalKey(s);
       if (key === s.id) continue;
       if (SessionMeta.migrate(s.id, key)) merged++;
     }

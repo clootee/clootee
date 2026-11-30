@@ -227,11 +227,6 @@ function engineShortLabel(e) {
 function assistantLabel() {
   return engineLabel(State.session?.engine);
 }
-// 会话是否仍是"未开始"草稿（可切换引擎）
-function isDraftSession(s) {
-  return !!s && !s.claudeSessionId && (s.tasks || []).length === 0;
-}
-
 let TOKEN = localStorage.getItem('token') || '';
 // 本次打开是否属于「新用户首启」（尚未设定访问密码）：决定引导结束后是去设密码还是直接进入
 let SecurityState = { passwordEnabled: false, legacyCredentials: false, localAccess: false };
@@ -485,6 +480,9 @@ function applyText() {
   $('attachPvClose').textContent = T('attachClose');
   $('upCancelBtn').textContent = T('uploadCancel');
   renderAttachBar();
+  $('ctxSessionSettings').textContent = T('sessionSettings');
+  $('sessionSettingsBtn').setAttribute('aria-label', T('sessionSettings'));
+  $('sessionSettingsBtn').title = T('sessionSettings');
   $('shotBtn').title = T('screenshot');
   $('cmdMenuBtn').title = T('cmdMenuBtn');
   if (!$('cmdMenu').hidden) renderCmdMenu();
@@ -536,7 +534,6 @@ function applyText() {
     if (p) $('settingsPaneTitle').textContent = `${p.icon} ${p.title()}`;
   }
   // 引擎下拉选项（主区 + 设置弹窗）
-  fillEngineOptions($('engineSelect'));
   fillEngineOptions($('defaultEngineSelect'));
   applyEnginePaneText();
   updateQueueToggle((State.session?.tasks || []).length);
@@ -550,7 +547,6 @@ function fillEngineOptions(sel) {
   if (!sel) return;
   const prev = sel.value;
   sel.replaceChildren(...MultiUi.engineIds.map(id => new Option(engineLabel(id), id)));
-  if (sel.id === 'engineSelect' && State.settings.multiEngine?.enabled) sel.add(new Option(MultiUi.text('title'), 'multi'));
   if (prev) sel.value = prev;
 }
 
@@ -2339,6 +2335,7 @@ function emptyListKey() {
 
 // 长按识别（触屏）：按住 500ms 且移动距离 < 10px 视为长按
 function bindLongPress(el, onLongPress) {
+  let opened = false;
   let timer = null;
   let startX = 0;
   let startY = 0;
@@ -2348,13 +2345,17 @@ function bindLongPress(el, onLongPress) {
     startX = t.clientX;
     startY = t.clientY;
     clear();
-    timer = setTimeout(() => { timer = null; onLongPress(e); }, 500);
+    opened = false;
+    timer = setTimeout(() => { timer = null; opened = true; onLongPress(e); }, 500);
   }, { passive: true });
   el.addEventListener('touchmove', (e) => {
     const t = e.touches[0];
     if (Math.abs(t.clientX - startX) > 10 || Math.abs(t.clientY - startY) > 10) clear();
   }, { passive: true });
-  el.addEventListener('touchend', clear);
+  el.addEventListener('touchend', e => {
+    clear();
+    if (opened && e.cancelable) e.preventDefault();
+  }, { passive: false });
   el.addEventListener('touchcancel', clear);
 }
 
@@ -2362,6 +2363,7 @@ function bindLongPress(el, onLongPress) {
 let ctxSession = null;
 function openSessionCtxMenu(session, x, y) {
   ctxSession = session;
+  $('ctxSessionSettings').hidden = !MultiUi.canConfigure(session);
   const menu = $('sessionCtxMenu');
   const status = session.status || 'active';
   document.querySelectorAll('.ctx-status').forEach((b) => {
@@ -2374,8 +2376,8 @@ function openSessionCtxMenu(session, x, y) {
   menu.hidden = false;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const mw = 180;
-  const mh = 280;
+  const mw = menu.offsetWidth;
+  const mh = menu.offsetHeight;
   menu.style.left = Math.min(x, vw - mw - 8) + 'px';
   menu.style.top = Math.min(y, vh - mh - 8) + 'px';
 }
@@ -2978,6 +2980,7 @@ async function bindFavoriteDraftRoot(rootId, controls = null) {
       rootId,
       name: '',
       engine: State.session.engine || State.settings.defaultEngine,
+      config: State.session.engineConfig,
     });
     // 收藏夹视图下的草稿绑定目录后需要真收藏才留得住；全部目录视图靠后端建索引，不动收藏标记
     const favorited = wantFav ? await api('/api/session/favorite', { id: s.id, favorite: true }) : s;
@@ -7860,7 +7863,12 @@ function bind() {
   $('wsDirOverlay').addEventListener('click', (e) => { if (e.target.id === 'wsDirOverlay') closeWsDir(); });
   PromptCacheUi.bind();
   CostUi.bind();
-  $('engineSelect').addEventListener('change', onEngineChange);
+  $('sessionSettingsBtn').onclick = () => MultiUi.openSessionSettings(State.session);
+  $('ctxSessionSettings').onclick = () => {
+    const session = ctxSession;
+    closeSessionCtxMenu();
+    MultiUi.openSessionSettings(session);
+  };
   // 设置：首页只有板块列表（renderSettingsNav），点某个板块进 #settingsPaneOverlay
   $('settingsBtn').addEventListener('click', openSettings);
   $('settingsClose').addEventListener('click', closeSettings);
@@ -10293,65 +10301,9 @@ async function saveSettings() {
   await backToSettingsNav();
 }
 
-// 主区标题旁的引擎控件：草稿(未开始)显示可选下拉，已开始显示锁定徽章，无会话则都隐藏
 function refreshEngineControl() {
   PromptCacheUi.render();
-  const sel = $('engineSelect');
-  fillEngineOptions(sel);
-  const badge = $('engineBadge');
-  const s = State.session;
-  if (!s) {
-    sel.style.display = 'none';
-    badge.style.display = 'none';
-    return;
-  }
-  // 会话顶部不再显示 CC/CD 引擎徽章；草稿仍可用下拉选择引擎
-  badge.style.display = 'none';
-  if (isDraftSession(s) && !s.multiGroup) {
-    if (s.engine === 'multi' && !State.settings.multiEngine?.enabled) {
-      const disabled = new Option(MultiUi.text('multiDisabled'), 'multi'); disabled.disabled = true; sel.add(disabled);
-    }
-    sel.style.display = '';
-    sel.value = s.engine || State.settings.defaultEngine;
-    sel.title = T('engine');
-  } else {
-    sel.style.display = 'none';
-  }
-}
-
-// 用户在草稿上切换引擎 → 通知后端更新草稿引擎
-async function onEngineChange() {
-  const s = State.session;
-  if (!s || s.multiGroup || !isDraftSession(s)) return;
-  const selected = $('engineSelect').value;
-  const eng = selected;
-  // Antigravity 是可选引擎：只有用户在会话里选了它、本机又没装时，才弹一键安装（不 await，不挡切换）
-  if (eng === 'antigravity') void EngineRecovery.ensure('antigravity');
-  // 收藏夹草稿只在前端存在，后端没有这个会话；直接改本地，等绑定目录时带过去
-  if (isFavoriteDraftId(s.id)) {
-    s.engine = eng;
-    const inDraftList = State.sessions.find((x) => x.id === s.id);
-    if (inDraftList) inDraftList.engine = eng;
-    renderSessions();
-    return;
-  }
-  try {
-    if (eng === 'multi') {
-      const selection = sessionSelectionVersion;
-      const created = await api('/api/session/create', { rootId: s.rootId, name: '', engine: 'multi' });
-      if (selection !== sessionSelectionVersion) return;
-      if (s.favorite) await api('/api/session/favorite', { id: created.id, favorite: true });
-      await selectSession(created.id); await loadSessions(); return;
-    }
-    const updated = await api('/api/session/engine', { id: s.id, engine: eng });
-    s.engine = updated.engine;
-    const inList = State.sessions.find((x) => x.id === s.id);
-    if (inList) inList.engine = updated.engine;
-    renderSessions();
-  } catch (e) {
-    // 已开始等：回退显示
-    refreshEngineControl();
-  }
+  $('sessionSettingsBtn').hidden = !MultiUi.canConfigure(State.session);
 }
 
 async function main() {
