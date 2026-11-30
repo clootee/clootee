@@ -394,6 +394,15 @@ const MultiUi = {
   canConfigure(session) {
     return !!session && !session.locked && !session.multiGroup && !session.multiParent && this.engineIds.includes(session.engine);
   },
+  updateSettingsSummary(id, naturalId, summary) {
+    for (const row of [State.session, ...State.sessions, ...State.favoriteSessions]) {
+      if (row && (row.id === id || row.id === naturalId ||
+          (row.claudeSessionId && row.rootId + ':' + row.claudeSessionId === naturalId))) {
+        row.settingsSummary = summary;
+      }
+    }
+    refreshEngineControl();
+  },
   async openSessionSettings(session) {
     if (!this.canConfigure(session)) return;
     const { id, engine } = session;
@@ -442,6 +451,8 @@ const MultiUi = {
               if (row?.id === id) row.engineConfig = config;
             }
           } else await api('/api/session/settings', { id, engine, config });
+          const naturalId = session.claudeSessionId ? session.rootId + ':' + session.claudeSessionId : id;
+          this.updateSettingsSummary(id, naturalId, config ? { provider: config.provider, model: config.model.trim() } : null);
           dialog.close();
         } catch (e) { status.textContent = e.message; save.disabled = false; }
       };

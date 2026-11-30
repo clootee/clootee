@@ -1,5 +1,6 @@
 // 国际化字典与翻译函数。至少支持 zh / en
 const DICT = {
+  sessionOverrideActive: { en: 'Session settings (custom configuration active)', zh: '会话设置（已使用单独配置）' },
   sessionSettings: { en: 'Session settings', zh: '会话设置' },
   followSystem: { en: 'Follow system settings', zh: '跟随系统设置' },
   customSessionSettings: { en: 'Customize for this session', zh: '为此会话单独设置' },

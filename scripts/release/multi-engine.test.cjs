@@ -189,7 +189,8 @@ test('named engine infrastructure', async t => {
       assert.equal(SessionManager.getSession(codex.id).engine,'codex');
       assert.deepEqual(SessionManager.getSession(codex.id).tasks.map(t=>t.prompt),['Only Codex']);
     });
-    await t.test('single-session settings follow, override, migrate and reset independently', () => {
+    await t.test('single-session settings follow, override, migrate and reset independently', async () => {
+      const { SessionList } = load('logic_realize/SessionList');
       for (const engine of ['claude', 'codex', 'antigravity']) {
         const before = EngineConfig.get()[engine];
         const session = MultiEngine.create(root.id, '', engine);
@@ -200,6 +201,9 @@ test('named engine infrastructure', async t => {
         assert.throws(() => SessionManager.setEngine(session.id, engine === 'claude' ? 'codex' : 'claude'), /fixed/);
         MultiEngine.saveSettings(session.id, engine, config(3));
         assert.deepEqual(read(session), config(3));
+        assert.deepEqual(SessionManager.getSession(session.id).settingsSummary, { provider: 'custom', model: config(3).model });
+        const page = await SessionList.page({ mode: 'single', rootId: root.id, limit: 50 });
+        assert.deepEqual(page.items.find(row => row.id === session.id).settingsSummary, { provider: 'custom', model: config(3).model });
         assert.deepEqual(read(other), before);
         MultiEngine.withSession(session, () => {
           const args = engine === 'antigravity'
@@ -216,6 +220,7 @@ test('named engine infrastructure', async t => {
         TaskQueue._reconcileSessionId(session.id, 'next-' + engine);
         assert.deepEqual(MultiEngine.sessionSettings(session.id).config, config(3));
         MultiEngine.saveSettings(root.id + ':next-' + engine, engine, null);
+        assert.equal(SessionManager.getSession(session.id).settingsSummary, null);
         assert.deepEqual(read(SessionManager.getSession(session.id)), before);
       }
     });

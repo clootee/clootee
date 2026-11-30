@@ -213,6 +213,7 @@ export interface MultiEngineEntry {
 }
 
 export interface Session {
+  settingsSummary?: Pick<EngineProviderConfig, 'provider' | 'model'> | null;
   multiRootId?: string;
   multiParentId?: string;
   multiParent?: boolean;

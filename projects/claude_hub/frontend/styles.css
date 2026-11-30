@@ -1258,6 +1258,31 @@ body.batch-mode .session-item .si-main { flex: 1; min-width: 0; }
   padding: 8px 10px; font-size: 13px; background: none; border: none;
   color: var(--text); cursor: pointer; border-radius: 6px;
 }
+#sessionSettingsBtn.has-override {
+  position: relative;
+  color: var(--accent);
+  border-color: var(--accent);
+}
+#sessionSettingsBtn.has-override::after {
+  content: '✓';
+  position: absolute;
+  bottom: -2px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--panel);
+  font: bold 10px/1 sans-serif;
+}
+.session-model-summary {
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 .ctx-item:hover { background: var(--panel2); }
 .ctx-item.ctx-status.current { display: none; }
 .ctx-sep { height: 1px; background: var(--border); margin: 4px 2px; }

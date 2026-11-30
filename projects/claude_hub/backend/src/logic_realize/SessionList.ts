@@ -111,6 +111,7 @@ export class SessionList {
       multiParent: c.live?.multiParent, multiSessionIds: c.live?.multiSessionIds,
       tasks: c.live?.tasks || [], paused: c.live?.paused || false,
       updatedAt: Math.max(row.updatedAt || 0, c.live?.updatedAt || 0),
+      settingsSummary: SessionMeta.settingsSummary(m?.engineConfig),
       pinned: !!m?.pinned, favorite: !!m?.favorite, status: m?.status || 'active',
       customTitle: m?.customTitle || '', promptCache: m?.promptCache || c.live?.promptCache,
       promptCacheConfirmed: m?.promptCacheConfirmed ?? c.live?.promptCacheConfirmed, messages: [] };

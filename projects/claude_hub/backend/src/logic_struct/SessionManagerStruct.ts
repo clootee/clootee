@@ -105,6 +105,7 @@ export class SessionManagerStruct {
       return {
         ...s,
         ...MultiEngine.decorate(s),
+        settingsSummary: SessionMeta.settingsSummary(own?.engineConfig),
         promptCache: own?.promptCache || s.promptCache,
         promptCacheConfirmed: own?.promptCacheConfirmed ?? s.promptCacheConfirmed,
         pinned: !!e?.pinned,

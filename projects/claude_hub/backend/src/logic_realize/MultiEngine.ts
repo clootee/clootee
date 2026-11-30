@@ -176,8 +176,12 @@ export class MultiEngine {
   static saveSettings(id: string, engine: Session['engine'], config: unknown) {
     const s = SessionManager.getSession(id);
     if (s.multiGroup || s.engine !== engine) throw new Error('Session engine is fixed');
-    SessionMeta.setEngineConfig(SessionManager.canonicalKey(s), config === null ? null : MultiEngineSettings.providerConfig(engine, config));
-    return { saved: true };
+    const override = config === null ? null : MultiEngineSettings.providerConfig(engine, config);
+    const naturalId = SessionManager.canonicalKey(s);
+    SessionMeta.setEngineConfig(naturalId, override);
+    const summary = SessionMeta.settingsSummary(override);
+    EventBus.broadcast({ kind: 'sessionSettings', id: s.id, naturalId, summary });
+    return { saved: true, summary };
   }
   static withSession<T>(s: Session, run: () => T): T {
     const m = this.config(s);
@@ -192,7 +196,7 @@ export class MultiEngine {
       const override = config == null ? null : MultiEngineSettings.providerConfig(engine!, config);
       const session = SessionManager.createSession(rootId, name, engine);
       if (override) SessionMeta.setEngineConfig(session.id, override);
-      return session;
+      return { ...session, settingsSummary: SessionMeta.settingsSummary(override) };
     }
     const setting = Settings.get().multiEngine;
     if (!setting.enabled) throw new Error('请先在设置中启用多引擎 / Enable multiple engines in Settings first');

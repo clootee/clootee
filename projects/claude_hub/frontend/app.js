@@ -6609,6 +6609,10 @@ function connectWs() {
   ws.onopen = () => { if (hubWs === ws) resyncVisibleSession(); };
   ws.onmessage = (ev) => {
     const e = JSON.parse(ev.data);
+    if (e.kind === 'sessionSettings') {
+      MultiUi.updateSettingsSummary(e.id, e.naturalId, e.summary);
+      return;
+    }
     if (e.kind === 'gitInstall') { renderGitInstall(e); return; }
     if (e.kind === 'workspaceSecurity') {
       void refreshSecurityState().catch(error => showAccessError(error.message));
@@ -10303,7 +10307,17 @@ async function saveSettings() {
 
 function refreshEngineControl() {
   PromptCacheUi.render();
-  $('sessionSettingsBtn').hidden = !MultiUi.canConfigure(State.session);
+  const session = State.session;
+  const button = $('sessionSettingsBtn');
+  button.hidden = !MultiUi.canConfigure(session);
+  const summary = !button.hidden && session.settingsSummary;
+  button.classList.toggle('has-override', !!summary);
+  const label = summary ? T('sessionOverrideActive') : T('sessionSettings');
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  const line = $('sessionModelSummary');
+  line.textContent = summary ? providerLabel(summary.provider) + ' · ' + (summary.model || T('effAutoShort')) : '';
+  line.hidden = !summary;
 }
 
 async function main() {

@@ -20,6 +20,10 @@ export interface SessionMetaEntry {
 }
 
 export class SessionMetaStruct {
+  static settingsSummary(config?: EngineProviderConfig | null) {
+    return config ? { provider: config.provider, model: config.model } : null;
+  }
+
   static setEngineConfig(id: string, config: EngineProviderConfig | null): void {
     const all = this._read();
     const entry = all[id] || this._blank();
