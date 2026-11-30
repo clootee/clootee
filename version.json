@@ -1,10 +1,10 @@
 {
-  "version": "3.1.50",
+  "version": "3.1.51",
   "minVersion": "2.0.0",
   "force": false,
-  "releasedAt": "2026-11-26",
+  "releasedAt": "2026-11-30",
   "notesI18n": {
-    "zh": "新增 Antigravity CLI 和独立多引擎配置，支持会话恢复、项目指令编辑与定时唤醒。保留压缩后继续发送、文件预览和草稿目录修复。",
-    "en": "Add Antigravity CLI, per-instance providers, resumable sessions, project instruction editing and scheduled wakeups. Includes compact-and-send, file previews and draft directory fixes."
+    "zh": "项目共同提示词从空白开始，保存后以独立标签块同步给两个工具，可随时修改或清空。",
+    "en": "Set one shared project prompt for both tools. Edit or clear its tagged block at any time."
   }
 }
