@@ -193,17 +193,24 @@ test('named engine infrastructure', async t => {
       const { SessionList } = load('logic_realize/SessionList');
       for (const engine of ['claude', 'codex', 'antigravity']) {
         const before = EngineConfig.get()[engine];
-        const session = MultiEngine.create(root.id, '', engine);
+        let session = MultiEngine.create(root.id, '', engine);
         const other = MultiEngine.create(root.id, '', engine);
         const read = s => MultiEngine.withSession(s, () => EngineConfig.get()[engine]);
         assert.deepEqual(read(session), before);
         assert.throws(() => MultiEngine.saveSettings(session.id, 'multi', config(3)), /fixed/);
-        assert.throws(() => SessionManager.setEngine(session.id, engine === 'claude' ? 'codex' : 'claude'), /fixed/);
         MultiEngine.saveSettings(session.id, engine, config(3));
         assert.deepEqual(read(session), config(3));
         assert.deepEqual(SessionManager.getSession(session.id).settingsSummary, { provider: 'custom', model: config(3).model });
         const page = await SessionList.page({ mode: 'single', rootId: root.id, limit: 50 });
         assert.deepEqual(page.items.find(row => row.id === session.id).settingsSummary, { provider: 'custom', model: config(3).model });
+        // 草稿会话仍可在顶部下拉切换引擎；换引擎会清掉旧的单会话服务商/模型覆盖
+        session = SessionManager.setEngine(session.id, engine === 'claude' ? 'codex' : 'claude');
+        assert.notEqual(session.engine, engine);
+        assert.equal(session.settingsSummary, null);
+        session = SessionManager.setEngine(session.id, engine);
+        assert.equal(session.engine, engine);
+        MultiEngine.saveSettings(session.id, engine, config(3));
+        assert.deepEqual(read(session), config(3));
         assert.deepEqual(read(other), before);
         MultiEngine.withSession(session, () => {
           const args = engine === 'antigravity'

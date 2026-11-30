@@ -982,6 +982,10 @@
         <button id="drawerBtn" class="icon-btn drawer-btn" aria-label="menu">☰</button>
         <span class="title" id="sessionTitle">—</span>
         <span class="badge paused" id="pausedBadge" style="display:none"></span>
+        <!-- 引擎：草稿(未开始)可选，开始后锁定为徽章 -->
+        <select id="engineSelect" class="engine-select" style="display:none"></select>
+
+        <span class="engine-badge" id="engineBadge" style="display:none"></span>
         <span class="spacer"></span>
         <button id="aiCollapseBtn" class="icon-btn ai-collapse-btn" aria-label="collapse AI messages" style="display:none"></button>
         <button id="filesBtn" class="icon-btn files-btn" aria-label="files" title="files">📁</button>
@@ -1334,6 +1338,6 @@
   <script src="session-limit.js?v=20261016c"></script>
   <script src="engine-recovery.js?v=20261126agy2"></script>
   <script src="multi-engine.js?v=20261130mobile1"></script>
-  <script src="app.js?v=20261130prompt"></script>
+  <script src="app.js?v=20261201engine"></script>
 </body>
 </html>

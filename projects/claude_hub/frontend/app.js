@@ -227,6 +227,10 @@ function engineShortLabel(e) {
 function assistantLabel() {
   return engineLabel(State.session?.engine);
 }
+// 会话是否仍是"未开始"草稿（可切换引擎）
+function isDraftSession(s) {
+  return !!s && !s.claudeSessionId && (s.tasks || []).length === 0;
+}
 let TOKEN = localStorage.getItem('token') || '';
 // 本次打开是否属于「新用户首启」（尚未设定访问密码）：决定引导结束后是去设密码还是直接进入
 let SecurityState = { passwordEnabled: false, legacyCredentials: false, localAccess: false };
@@ -533,6 +537,7 @@ function applyText() {
     if (p) $('settingsPaneTitle').textContent = `${p.icon} ${p.title()}`;
   }
   // 引擎下拉选项（主区 + 设置弹窗）
+  fillEngineOptions($('engineSelect'));
   fillEngineOptions($('defaultEngineSelect'));
   applyEnginePaneText();
   updateQueueToggle((State.session?.tasks || []).length);
@@ -546,6 +551,7 @@ function fillEngineOptions(sel) {
   if (!sel) return;
   const prev = sel.value;
   sel.replaceChildren(...MultiUi.engineIds.map(id => new Option(engineLabel(id), id)));
+  if (sel.id === 'engineSelect' && State.settings.multiEngine?.enabled) sel.add(new Option(MultiUi.text('title'), 'multi'));
   if (prev) sel.value = prev;
 }
 
@@ -7866,6 +7872,7 @@ function bind() {
   $('wsDirOverlay').addEventListener('click', (e) => { if (e.target.id === 'wsDirOverlay') closeWsDir(); });
   PromptCacheUi.bind();
   CostUi.bind();
+  $('engineSelect').addEventListener('change', onEngineChange);
   $('sessionSettingsBtn').onclick = () => MultiUi.openSessionSettings(State.session);
   $('ctxSessionSettings').onclick = () => {
     const session = ctxSession;
@@ -10308,12 +10315,34 @@ async function saveSettings() {
   await backToSettingsNav();
 }
 
+// 主区标题旁的引擎控件：草稿(未开始)显示可选下拉，已开始显示锁定徽章，无会话则都隐藏
 function refreshEngineControl() {
   PromptCacheUi.render();
-  const session = State.session;
+  const sel = $('engineSelect');
+  fillEngineOptions(sel);
+  const badge = $('engineBadge');
+  const s = State.session;
+  if (!s) {
+    sel.style.display = 'none';
+    badge.style.display = 'none';
+  } else {
+    // 会话顶部不再显示 CC/CD 引擎徽章；草稿仍可用下拉选择引擎
+    badge.style.display = 'none';
+    if (isDraftSession(s) && !s.multiGroup) {
+      if (s.engine === 'multi' && !State.settings.multiEngine?.enabled) {
+        const disabled = new Option(MultiUi.text('multiDisabled'), 'multi'); disabled.disabled = true; sel.add(disabled);
+      }
+      sel.style.display = '';
+      sel.value = s.engine || State.settings.defaultEngine;
+      sel.title = T('engine');
+    } else {
+      sel.style.display = 'none';
+    }
+  }
+  // 单会话服务商/模型设置（⚙）：已开始或草稿都能改；多引擎会话固定
   const button = $('sessionSettingsBtn');
-  button.hidden = !MultiUi.canConfigure(session);
-  const summary = !button.hidden && session.settingsSummary;
+  button.hidden = !MultiUi.canConfigure(s);
+  const summary = !button.hidden && s.settingsSummary;
   button.classList.toggle('has-override', !!summary);
   const label = summary ? T('sessionOverrideActive') : T('sessionSettings');
   button.title = label;
@@ -10321,6 +10350,79 @@ function refreshEngineControl() {
   const line = $('sessionModelSummary');
   line.textContent = summary ? providerLabel(summary.provider) + ' · ' + (summary.model || T('effAutoShort')) : '';
   line.hidden = !summary;
+}
+
+// 用户在草稿上切换引擎 → 通知后端更新草稿引擎
+async function onEngineChange() {
+  const s = State.session;
+  if (!s || s.multiGroup || !isDraftSession(s)) return;
+  const selected = $('engineSelect').value;
+  const eng = selected;
+  // Antigravity 是可选引擎：只有用户在会话里选了它、本机又没装时，才弹一键安装（不 await，不挡切换）
+  if (eng === 'antigravity') void EngineRecovery.ensure('antigravity');
+  // 收藏夹草稿只在前端存在，后端没有这个会话；直接改本地，等绑定目录时带过去
+  if (isFavoriteDraftId(s.id)) {
+    s.engine = eng;
+    s.engineConfig = null;
+    s.settingsSummary = null;
+    const inDraftList = State.sessions.find((x) => x.id === s.id);
+    if (inDraftList) { inDraftList.engine = eng; inDraftList.settingsSummary = null; }
+    refreshEngineControl();
+    renderSessions();
+    return;
+  }
+  try {
+    if (eng === 'multi') {
+      const selection = sessionSelectionVersion;
+      const created = await api('/api/session/create', { rootId: s.rootId, name: '', engine: 'multi' });
+      if (selection !== sessionSelectionVersion) return;
+      if (s.favorite) await api('/api/session/favorite', { id: created.id, favorite: true });
+      await selectSession(created.id); await loadSessions(); return;
+    }
+    const updated = await api('/api/session/engine', { id: s.id, engine: eng });
+    s.engine = updated.engine;
+    // 换引擎后旧的单会话服务商/模型配置不再适用，后端会清掉，这里同步前端
+    s.engineConfig = null;
+    s.settingsSummary = null;
+    const inList = State.sessions.find((x) => x.id === s.id);
+    if (inList) { inList.engine = updated.engine; inList.settingsSummary = null; }
+    refreshEngineControl();
+    renderSessions();
+  } catch (e) {
+    // 兼容还没重启的旧后端（引擎创建后即固定）：同样是一个空草稿，用新引擎重建再选中。
+    // 新后端会直接走上面 /api/session/engine，不会进入这里。
+    if (!s.multiGroup && isDraftSession(s) && /fixed|已固定/i.test(e.message || '')) {
+      try {
+        await recreateDraftWithEngine(s, eng);
+        return;
+      } catch (err) {
+        // 重建也失败：按普通错误处理，恢复下拉显示
+      }
+    }
+    // 已开始等：回退显示
+    refreshEngineControl();
+  }
+}
+
+// 旧后端不支持给草稿换引擎时的兜底：新建同目录、新引擎的空会话，带上收藏/置顶/状态/标题等标记，删掉旧草稿
+async function recreateDraftWithEngine(s, eng) {
+  const selection = sessionSelectionVersion;
+  const created = await api('/api/session/create', { rootId: s.rootId, name: s.name || '', engine: eng });
+  if (selection !== sessionSelectionVersion) {
+    await api('/api/session/remove', { id: created.id }).catch(() => {});
+    return;
+  }
+  const carry = [];
+  if (s.favorite) carry.push(api('/api/session/favorite', { id: created.id, favorite: true }));
+  if (s.pinned) carry.push(api('/api/session/pin', { id: created.id, pinned: true }));
+  if (s.status && s.status !== 'active') carry.push(api('/api/session/status', { id: created.id, status: s.status }));
+  if (s.customTitle) carry.push(api('/api/session/title', { id: created.id, title: s.customTitle }));
+  // 提示词缓存只对 Claude Code 有效，换到别的引擎时不再带过去
+  if (s.promptCache && eng === 'claude') carry.push(api('/api/session/prompt-cache', { id: created.id, mode: s.promptCache }));
+  await Promise.allSettled(carry);
+  await api('/api/session/remove', { id: s.id });
+  await selectSession(created.id);
+  await loadSessions();
 }
 
 async function main() {

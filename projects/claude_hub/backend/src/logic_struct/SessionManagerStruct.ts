@@ -257,9 +257,22 @@ export class SessionManagerStruct {
     return session;
   }
 
+  // 设置草稿会话的引擎（仅在会话尚未开始时允许：无 claudeSessionId 且无任务）。
+  // 一旦开始（有引擎会话 id 或已入队任务）即锁定，拒绝修改。
   static setEngine(id: string, engine: Engine): Session {
+    if (!id) throw new Error(`setEngine: invalid id=${id}`);
+    if (engine !== 'claude' && engine !== 'codex' && engine !== 'antigravity') throw new Error(`setEngine: invalid engine=${engine}`);
     const session = this.getSession(id);
-    if (session.multiGroup || session.engine !== engine) throw new Error('会话引擎已固定 / Session engine is fixed');
+    if (session.multiGroup) throw new Error('多引擎会话的引擎已固定 / Multi-engine session engine is fixed');
+    if (session.claudeSessionId || (session.tasks && session.tasks.length > 0))
+      throw new Error('setEngine: session already started, engine locked');
+    if (session.engine !== engine) {
+      session.engine = engine;
+      this.saveSession(session);
+      // 换引擎后，旧的单会话服务商/模型覆盖不再适用（例如 openlux 只服务 Antigravity）
+      SessionMeta.setEngineConfig(this.canonicalKey(session), null);
+      return this.getSession(session.id);
+    }
     return session;
   }
 
