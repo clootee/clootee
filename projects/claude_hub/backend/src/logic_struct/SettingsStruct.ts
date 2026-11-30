@@ -128,12 +128,7 @@ export class SettingsStruct {
     const other = (['claude', 'codex', 'antigravity'] as const).find(engine => avail[engine]) || wanted;
     const fallback = !avail[wanted] && avail[other];
     const eng: Engine = fallback ? other : wanted;
-    const hasRunAsUserEnabled = !!raw && typeof raw.runAsUserEnabled === 'boolean';
-    const runAsUserEnabled = hasRunAsUserEnabled ? !!raw!.runAsUserEnabled : isRoot();
-    const runAsUserName =
-      raw && typeof raw.runAsUserName === 'string' && raw.runAsUserName.trim()
-        ? raw.runAsUserName.trim()
-        : DEFAULT_RUN_AS_USER_NAME;
+    const { enabled: runAsUserEnabled, user: runAsUserName } = this._runAsUser(raw);
     return {
       multiEngine: raw?.multiEngine || { enabled: false, engines: [] },
       claudePromptCache: PromptCache.valid(raw?.claudePromptCache) ? raw!.claudePromptCache : '1h',
@@ -167,8 +162,17 @@ export class SettingsStruct {
 
   // 供 Runner/Login 取值：始终返回合法配置（enabled 已按「是否显式设置过」与 root 判断计算好）
   static runAsUser(): { enabled: boolean; user: string } {
-    const s = this.get();
-    return { enabled: s.runAsUserEnabled, user: s.runAsUserName };
+    return this._runAsUser(this._read());
+  }
+
+  private static _runAsUser(raw: AppSettings | null): { enabled: boolean; user: string } {
+    const hasRunAsUserEnabled = !!raw && typeof raw.runAsUserEnabled === 'boolean';
+    const runAsUserEnabled = hasRunAsUserEnabled ? !!raw!.runAsUserEnabled : isRoot();
+    const runAsUserName =
+      raw && typeof raw.runAsUserName === 'string' && raw.runAsUserName.trim()
+        ? raw.runAsUserName.trim()
+        : DEFAULT_RUN_AS_USER_NAME;
+    return { enabled: runAsUserEnabled, user: runAsUserName };
   }
 
   // claude/codex 子进程实际落地的家目录：仅当 runAsUser 真会切换身份（root + 已启用）时才不同于
@@ -176,7 +180,7 @@ export class SettingsStruct {
   // 未触发切换时返回 undefined，调用方按 os.homedir() 原样处理即可。
   //
   // 按 settings.json 的签名缓存：这个值在「列会话 / 解析正文」的热路径上被每个会话取用好几次，
-  // 而每次真算都要走一遍 Settings.get()（读设置 + 探测内置工具 + 枚举网卡，实测 3–6ms）。
+  // 而每次计算只需读取运行身份配置，避免在引擎探测时递归加载全部设置。
   // 用户改了运行身份 → 设置文件签名变 → 自动重算；设置文件读不到时不缓存。
   static effectiveHomeDir(): string | undefined {
     const sig = SignatureCache.fileSignature(Paths.SETTINGS_FILE);
