@@ -8049,6 +8049,7 @@ function bind() {
     if (e.target.id === 'stopChoiceOverlay') closeStopChoice();
   });
   $('queueToggle').addEventListener('click', toggleQueue);
+  $('pauseHint').addEventListener('click', (e) => { if (e.target.closest('button')) return; $('pauseHint').classList.toggle('expanded'); });
   // 批量任务弹窗
   $('addTasksBtn').addEventListener('click', openTasksModal);
   $('tasksClose').addEventListener('click', closeTasksModal);

@@ -2216,6 +2216,20 @@ button.sm { padding: 6px 12px; font-size: 13px; border-radius: 7px; }
   .composer { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
   .composer textarea { min-height: 44px; }
   .controls button { padding: 9px 12px; }
+  /* 输入区收紧：截屏按钮不要；按钮一行不换行，发送按钮始终可见；快捷标签单行横滑；暂停说明收成一行、点击展开 */
+  #shotBtn { display: none !important; }
+  .controls { gap: 6px; margin-top: 6px; flex-wrap: nowrap; min-width: 0; }
+  .controls button { padding: 8px 10px; }
+  .controls #stopBtn, .controls #pauseBtn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .controls .spacer { flex: 1 1 0; min-width: 0; }
+  .controls #addTaskBtn { flex: none; white-space: nowrap; }
+  .quick-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin-bottom: 4px; }
+  .quick-bar::-webkit-scrollbar { display: none; }
+  .queue-bar { margin-bottom: 6px; }
+  .queue { max-height: 64px; margin-bottom: 6px; }
+  .pause-hint { padding: 5px 8px; margin: 0 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .pause-hint.expanded { white-space: normal; }
+  .session-model-summary { margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* 预览抽屉与文件面板移动端占满宽度 */
   .fp-drawer { width: 100vw; max-width: none; }
