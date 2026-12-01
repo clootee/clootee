@@ -1,10 +1,10 @@
 {
-  "version": "3.1.51",
+  "version": "3.1.52",
   "minVersion": "2.0.0",
   "force": false,
-  "releasedAt": "2026-11-30",
+  "releasedAt": "2026-12-01",
   "notesI18n": {
-    "zh": "项目共同提示词从空白开始，保存后以独立标签块同步给两个工具，可随时修改或清空。",
-    "en": "Set one shared project prompt for both tools. Edit or clear its tagged block at any time."
+    "zh": "恢复草稿会话标题栏的引擎选择，修复启动时重复探测引擎设置的问题，并扩充图文入门指南。",
+    "en": "Restore the engine selector in draft chats, fix recursive engine settings checks at startup, and expand the illustrated getting-started guide."
   }
 }
