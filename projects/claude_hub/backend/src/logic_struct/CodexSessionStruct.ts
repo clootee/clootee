@@ -30,8 +30,8 @@ export class CodexSessionStruct {
   static importMessages(uuid: string, homeDir?: string): Message[] {
     if (!uuid) throw new Error(`CodexSession.importMessages: invalid uuid=${uuid}`);
     const f = CodexStoreHelper.findFile(uuid, homeDir);
-    if (!f) return [];
-    return this._parseMessages(CodexStoreHelper.readLines(f.file), uuid);
+    if (f) return this._parseMessages(CodexStoreHelper.readLines(f.file), uuid);
+    return this._readHistory(uuid, homeDir);
   }
 
   // 元信息：签名（mtime+大小）不变即复用缓存；命中返回浅拷贝，避免调用方就地改动污染缓存
@@ -58,6 +58,10 @@ export class CodexSessionStruct {
     _size: number,
     _createdAt: number,
   ): Session {
+    throw new Error('Not implemented');
+  }
+
+  protected static _readHistory(_uuid: string, _homeDir?: string): Message[] {
     throw new Error('Not implemented');
   }
 

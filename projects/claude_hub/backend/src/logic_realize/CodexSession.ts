@@ -10,6 +10,9 @@ import { FsHelper } from '../helper/FsHelper';
 import { AppConfig } from '../config/AppConfig';
 import { Session, Message, MessageRole } from '../models/Types';
 
+import * as path from 'path';
+import * as fs from 'fs';
+
 interface RawFrame {
   type?: string;
   timestamp?: string;
@@ -107,6 +110,34 @@ export class CodexSession extends CodexSessionStruct {
       }
     }
     return { title, lastUser, count };
+  }
+
+  protected static _readHistory(uuid: string, homeDir?: string): Message[] {
+    const file = path.join(CodexStoreHelper.codexHome(homeDir), 'thread_history_1.sqlite');
+    if (!fs.existsSync(file)) return [];
+    // Lazy import keeps JSONL sessions usable on Node versions without SQLite.
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+      const rows = db.prepare(`
+        SELECT item_json, created_at_ms FROM thread_items
+        WHERE thread_id = ? AND item_type IN ('userMessage', 'agentMessage')
+        ORDER BY rollout_ordinal
+      `).iterate(uuid);
+      const messages: Message[] = [];
+      for (const row of rows) {
+        let item;
+        try { item = JSON.parse(row.item_json); } catch { continue; }
+        if (!item || (item.type !== 'userMessage' && item.type !== 'agentMessage')) continue;
+        const user = item.type === 'userMessage';
+        const text = this._plainText(user ? item.content : item.text, user);
+        if (text) messages.push({ id: item.id, taskId: `codex-${uuid}`,
+          role: user ? 'user' : 'assistant', text, createdAt: row.created_at_ms || 0 });
+      }
+      return messages;
+    } finally {
+      db.close();
+    }
   }
 
   static messagesFromLines(lines: string[], uuid: string): Message[] {
