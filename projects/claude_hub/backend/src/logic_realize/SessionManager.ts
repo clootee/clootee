@@ -1,5 +1,6 @@
 // 会话管理（实现）。运行期会话表 = 纯内存 Map（草稿 + 带队列/暂停的会话），不落盘。
 // claude jsonl 相关钩子经 RootManager 定位根目录、NativeSession 解析。
+import { TraceStore } from './TraceStore';
 import { SessionMetaEntry } from '../logic_struct/SessionMetaStruct';
 import { SessionManagerStruct } from '../logic_struct/SessionManagerStruct';
 import { NativeSession } from './NativeSession';
@@ -128,10 +129,42 @@ export class SessionManager extends SessionManagerStruct {
         return CodexSession.importMessages(session.claudeSessionId, Settings.effectiveHomeDir());
       }
       const root = RootManager.getRoot(session.rootId);
-      return NativeSession.importMessages(root.path, session.claudeSessionId, Settings.effectiveHomeDir());
+      const home = Settings.effectiveHomeDir();
+      if (ClaudeStoreHelper.sessionExists(root.path, session.claudeSessionId, home)) {
+        return NativeSession.importMessages(root.path, session.claudeSessionId, home);
+      }
+      return this._claudeHistory(session);
     } catch {
       return [];
     }
+  }
+
+  private static _claudeHistory(session: Session): Message[] {
+    const messages: Message[] = [];
+    const prompts = new Set<string>();
+    const lastText = new Map<string, string>();
+    for (const task of session.tasks) {
+      if (!task.startedAt || !task.prompt) continue;
+      prompts.add(task.id);
+      messages.push({ id: `prompt-${task.id}`, taskId: task.id, role: 'user',
+        text: task.prompt, createdAt: task.startedAt });
+    }
+    const { events } = TraceStore.liveEvents(session.id);
+    for (const event of events) {
+      if (!event.text) continue;
+      const taskId = event.taskId;
+      if (event.kind === 'task_start') {
+        if (prompts.has(taskId) || event.name === 'cost_helper' || event.name === 'cost_compact') continue;
+        prompts.add(taskId);
+      } else {
+        if (event.kind !== 'text' && event.kind !== 'result') continue;
+        if (event.kind === 'result' && lastText.get(taskId) === event.text) continue;
+        lastText.set(taskId, event.text);
+      }
+      messages.push({ id: `trace-${event.seq}`, taskId, role: event.kind === 'task_start' ? 'user' : 'assistant',
+        text: event.text, createdAt: event.ts });
+    }
+    return messages.sort((a, b) => a.createdAt - b.createdAt);
   }
 
   // 全文命中判定：先比标题/预览（免读 jsonl），未中再对整个 jsonl 做一次异步原文子串预筛

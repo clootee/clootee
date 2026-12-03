@@ -1,10 +1,10 @@
 {
-  "version": "3.1.53",
+  "version": "3.1.54",
   "minVersion": "2.0.0",
   "force": false,
   "releasedAt": "2026-12-03",
   "notesI18n": {
-    "zh": "Codex 会话缺少 JSONL 时，从原生历史库加载对话。",
-    "en": "Read Codex conversations from native history when the rollout file is missing."
+    "zh": "Claude Code 缺少会话文件时，从已保存的任务和轨迹中显示对话。",
+    "en": "Show saved prompts and recorded replies when a Claude Code transcript is missing."
   }
 }
