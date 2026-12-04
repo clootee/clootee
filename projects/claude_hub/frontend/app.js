@@ -4641,6 +4641,43 @@ function uploadOne(file, fname, onProgress) {
 }
 
 // ── 上传文件到 <会话根目录>/tmp/ ──
+// 服务端配置了 BOS（data/bos.json）时：浏览器直传 BOS → 服务端从 BOS 拉回 tmp/；
+// 未配置或 BOS 任一步失败都回落到原直传接口，开源默认行为不变。
+async function uploadSmart(file, fname, onProgress) {
+  let target = null;
+  try {
+    const r = await fetch('/api/session/upload-target?id=' + encodeURIComponent(State.sessionId) +
+      '&name=' + encodeURIComponent(fname), { headers: { 'x-auth-token': TOKEN } });
+    const j = await r.json();
+    if (j && j.success) target = j.data;
+  } catch (e) {}
+  if (!target || target.mode !== 'bos') return uploadOne(file, fname, onProgress);
+  try {
+    await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      Upload.xhr = xhr;
+      xhr.open('PUT', target.url);
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total * 95); };
+      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error('BOS HTTP ' + xhr.status)));
+      xhr.onerror = () => reject(new Error('BOS network error'));
+      xhr.onabort = () => reject(new Error('__canceled__'));
+      xhr.send(file);
+    });
+    const r = await fetch('/api/session/upload-bos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-auth-token': TOKEN },
+      body: JSON.stringify({ id: State.sessionId, name: fname, key: target.key }),
+    });
+    const j = await r.json();
+    if (!j || !j.success) throw new Error((j && j.error) || 'upload-bos failed');
+    onProgress(100);
+    return j.data;
+  } catch (e) {
+    if (e && e.message === '__canceled__' || Upload.canceled) throw new Error('__canceled__');
+    console.warn('BOS upload failed, falling back to direct upload:', e);
+    return uploadOne(file, fname, onProgress);
+  }
+}
 async function uploadFiles(files) {
   if (!files || !files.length) return;
   if (!(await ensureSession())) return;
@@ -4655,7 +4692,7 @@ async function uploadFiles(files) {
     const fname = file.name || ('pasted-' + Date.now() + '.' + ((file.type && file.type.split('/')[1]) || 'png'));
     setUpProgress(0, fname, i, list.length);
     try {
-      const data = await uploadOne(file, fname, (pct) => setUpProgress(pct, fname, i, list.length));
+      const data = await uploadSmart(file, fname, (pct) => setUpProgress(pct, fname, i, list.length));
       names.push(data.rel);
       attachAdd(data.rel, file, data.absolutePath);
     } catch (e) {

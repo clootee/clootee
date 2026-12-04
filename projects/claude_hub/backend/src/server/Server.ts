@@ -29,6 +29,7 @@ import { TemplateManager } from '../logic_realize/TemplateManager';
 import { SessionFiles } from '../logic_realize/SessionFiles';
 import { FileManager } from '../logic_realize/FileManager';
 import { Uploader } from '../logic_realize/Uploader';
+import { BosUpload } from '../logic_realize/BosUpload';
 import { Settings } from '../logic_realize/Settings';
 import { CodexProfile } from '../logic_realize/CodexProfile';
 import { CodexLogin } from '../logic_realize/CodexLogin';
@@ -703,6 +704,16 @@ export class Server {
           ),
         );
       },
+    );
+
+    // 可选 BOS 直传：未配置时返回 { mode: 'direct' }，前端照旧走 /api/session/upload
+    app.get('/api/session/upload-target', (req, res) =>
+      this._wrap(res, 'session.uploadTarget', () =>
+        BosUpload.target(String(req.query.id || ''), String(req.query.name || ''))),
+    );
+    app.post('/api/session/upload-bos', (req, res) =>
+      this._wrapAsync(res, 'session.uploadBos', () =>
+        BosUpload.fetchToSession(String(req.body.id || ''), String(req.body.name || ''), String(req.body.key || ''))),
     );
 
     // ── 会话文件（聊天附件预览/下载） ──
