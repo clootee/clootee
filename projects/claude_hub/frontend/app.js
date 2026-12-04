@@ -1881,8 +1881,10 @@ function favDirOptions() {
     if (at > cur.lastAt) cur.lastAt = at;
     map.set(s.rootId, cur);
   });
-  // 最近活动优先；完全同时（如都没时间戳）才退回会话数与名称
-  return [...map.values()].sort((a, b) => b.lastAt - a.lastAt || b.count - a.count || a.name.localeCompare(b.name));
+  // 最近活动优先；完全同时（如都没时间戳）退回会话数，再按 roots.json 登记顺序（与线上目录顺序对齐）
+  const order = new Map(State.roots.map((r, i) => [r.id, i]));
+  const idx = (id) => order.has(id) ? order.get(id) : Infinity;
+  return [...map.values()].sort((a, b) => b.lastAt - a.lastAt || b.count - a.count || idx(a.rootId) - idx(b.rootId) || a.name.localeCompare(b.name));
 }
 
 // 收藏夹里当前筛选中的目录（校验它还活着）：新建会话时直接拿来当工作目录
@@ -8323,7 +8325,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}+dirs.1`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+dirs.2`;
 }
 async function openFolder() {
   const root = currentRoot();

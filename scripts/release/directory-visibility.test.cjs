@@ -21,8 +21,8 @@ test('all directories includes empty registered roots and preserves page-wide co
   assert.equal(rows[0].lastAt, 8.64e15);
   assert.deepEqual(rows[1], { rootId: 'empty', name: 'Empty', count: 0, running: 0, justFinished: 0, lastAt: 0 });
 });
-test('a completely new installation exposes registered roots without creating sessions', () => {
-  assert.deepEqual(list('all', []).map(r => r.rootId), ['empty', 'used']);
+test('a completely new installation exposes registered roots in registration order without creating sessions', () => {
+  assert.deepEqual(list('all', []).map(r => r.rootId), ['used', 'empty']);
 });
 test('favorites only includes directories with favorite sessions', () => {
   assert.deepEqual(list('favorites', [{ rootId: 'used', count: 1, lastAt: 9 }]).map(r => r.rootId), ['used']);
