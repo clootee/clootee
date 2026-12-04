@@ -1,0 +1,20 @@
+{
+  "name": "clootee",
+  "displayName": "Clootee",
+  "description": "在 VS Code 中使用 Clootee 的 Claude Code 与 Codex 工作台。",
+  "version": "3.1.54",
+  "publisher": "clootee",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/clootee/clootee",
+  "engines": { "vscode": "^1.96.0" },
+  "categories": ["Other"],
+  "main": "./extension.cjs",
+  "extensionKind": ["ui"],
+  "capabilities": { "untrustedWorkspaces": { "supported": false } },
+  "contributes": {
+    "commands": [
+      { "command": "clootee.open", "title": "Clootee: 打开工作台" },
+      { "command": "clootee.browser", "title": "Clootee: 在浏览器中打开" }
+    ]
+  }
+}

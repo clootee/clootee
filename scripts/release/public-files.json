@@ -106,7 +106,11 @@
     "projects/claude_hub/backend/test/api_cost.js",
     "projects/claude_hub/backend/test/api_cost_frontend.js",
     "scripts/release/multi-engine.test.cjs",
-    "scripts/release/course-entry.test.cjs"
+    "scripts/release/course-entry.test.cjs",
+    "scripts/release/vscode/README.md",
+    "scripts/release/vscode/package.json",
+    "scripts/release/vscode/extension.cjs",
+    "scripts/release/vscode/package.mjs"
   ],
   "trees": {
     "projects/claude_hub/backend/src/": [
