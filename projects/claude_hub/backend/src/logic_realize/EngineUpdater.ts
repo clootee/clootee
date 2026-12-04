@@ -55,7 +55,13 @@ export class EngineUpdater extends EngineUpdaterStruct {
     const modules = process.platform === 'win32' ? 'node_modules' : 'lib/node_modules';
     const manifest = path.join(prefix, modules, PKG[engine], 'package.json');
     const installed = SemVer.parse(JSON.parse(fs.readFileSync(manifest, 'utf8')).version);
-    const active = await this._activeVersion(engine);
+    let active = await this._activeVersion(engine);
+    // 运行中的引擎在不可写的系统目录（如 systemd 钉死的 /opt），新版只能装进内置目录 → 切到内置版
+    if (installed && SemVer.lt(active, installed) && prefix === OutEnd.installDir() && !Toolchain.preferBundled(engine as 'claude' | 'codex')) {
+      Logger.info('EngineUpdater', 'switch to bundled engine', { engine, active, installed });
+      Toolchain.setPref(engine as 'claude' | 'codex', 'bundled');
+      active = await this._activeVersion(engine);
+    }
     if (!installed || SemVer.lt(active, installed))
       throw new Error(`安装版本 ${installed}，任务实际使用 ${engine} ${active}。请检查运行环境中的引擎路径。`);
     return active;
