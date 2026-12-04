@@ -4645,7 +4645,26 @@ function uploadOne(file, fname, onProgress) {
 // ── 上传文件到 <会话根目录>/tmp/ ──
 // 服务端配置了 BOS（data/bos.json）时：浏览器直传 BOS → 服务端从 BOS 拉回 tmp/；
 // 未配置或 BOS 任一步失败都回落到原直传接口，开源默认行为不变。
+// 大图上传前在浏览器压缩：长边限 2560px、JPEG 0.85；压完不更小或解码失败则用原图。
+// GIF/SVG 保持原样（动画/矢量）；跨洋链路慢时，这一步是最有效的提速。
+async function shrinkImage(file, fname) {
+  if (!file.type || !/^image\/(png|jpeg|webp|bmp)$/.test(file.type) || file.size < 600 * 1024) return { file, fname };
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 2560 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+    if (!blob || blob.size >= file.size * 0.9) return { file, fname };
+    const name = fname.replace(/\.[^./]+$/, '') + '.jpg';
+    return { file: new File([blob], name, { type: 'image/jpeg' }), fname: name };
+  } catch (e) { return { file, fname }; }
+}
 async function uploadSmart(file, fname, onProgress) {
+  ({ file, fname } = await shrinkImage(file, fname));
   let target = null;
   try {
     const r = await fetch('/api/session/upload-target?id=' + encodeURIComponent(State.sessionId) +
