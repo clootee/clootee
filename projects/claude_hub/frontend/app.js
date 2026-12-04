@@ -1859,11 +1859,17 @@ const FDF_RUNNING_AT = 8.64e15;
 // 收藏会话涉及的根目录（去重 + 计数），按「最近有任务」倒序
 // 顺带按目录累计「执行中」「刚执行完」的会话数：标签右上角一个这种会话画一个点
 function favDirOptions() {
-  if (Page.directories.length) return Page.directories.map(d => ({ ...d,
-    name: rootName(d.rootId) || d.rootId, lastAt: d.running ? FDF_RUNNING_AT : d.lastAt
-  })).sort((a, b) => b.lastAt - a.lastAt || b.count - a.count || a.name.localeCompare(b.name));
   const map = new Map();
-  State.sessions.forEach((s) => {
+  // All directories includes registered roots even before their first session.
+  if (State.listMode === 'all') State.roots.forEach(r => {
+    map.set(r.id, { rootId: r.id, name: rootName(r.id) || r.id,
+      count: 0, running: 0, justFinished: 0, lastAt: 0 });
+  });
+  if (Page.directories.length) Page.directories.forEach(d => {
+    map.set(d.rootId, { ...d, name: rootName(d.rootId) || d.rootId,
+      lastAt: d.running ? FDF_RUNNING_AT : d.lastAt });
+  });
+  else State.sessions.forEach((s) => {
     if (!s.rootId) return;
     const cur = map.get(s.rootId) || { rootId: s.rootId, name: rootName(s.rootId) || s.rootId, count: 0, running: 0, justFinished: 0, lastAt: 0 };
     cur.count += 1;
@@ -8280,7 +8286,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+dirs.1`;
 }
 async function openFolder() {
   const root = currentRoot();
