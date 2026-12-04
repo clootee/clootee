@@ -48,18 +48,37 @@ export class BosUpload {
     return { mode: 'bos', url: this._presign(cfg, 'PUT', key), key };
   }
 
-  // 前端 PUT 完成后调用：服务端从 BOS 拉回对象，按原上传逻辑写入会话 tmp/
-  static async fetchToSession(sessionId: string, filename: string, key: string): Promise<UploadResult> {
+  // 后台拉取中的附件：absolutePath → 拉取 Promise。发送消息前前端调 waitFor 等它们落盘
+  private static _pending = new Map<string, Promise<void>>();
+
+  // 前端 PUT 完成后调用：先占好 tmp/ 文件名立即返回（跨洋拉取要几十秒，不让上传卡住），
+  // 再在后台从 BOS 拉回覆盖占位文件，拉完删掉 BOS 中转副本
+  static fetchToSession(sessionId: string, filename: string, key: string): UploadResult {
     const cfg = this.config();
     if (!cfg) throw new Error('BosUpload.fetchToSession: BOS 未配置');
     if (!key || !key.startsWith(cfg.prefix) || key.includes('..')) throw new Error(`BosUpload.fetchToSession: invalid key=${key}`);
-    const r = await fetch(this._presign(cfg, 'GET', key));
-    if (!r.ok) throw new Error(`BOS 下载失败 HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`);
-    const data = Buffer.from(await r.arrayBuffer());
-    const result = Uploader.save(sessionId, filename, data);
-    // 已落盘到会话 tmp/，BOS 上只是中转副本，删掉免得占存储（失败不影响上传结果）
-    fetch(this._presign(cfg, 'DELETE', key), { method: 'DELETE' }).catch(() => {});
+    const result = Uploader.save(sessionId, filename, Buffer.from([0]));
+    const job = (async () => {
+      const r = await fetch(this._presign(cfg, 'GET', key));
+      if (!r.ok) throw new Error(`BOS 下载失败 HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`);
+      fs.writeFileSync(result.absolutePath, Buffer.from(await r.arrayBuffer()));
+      fetch(this._presign(cfg, 'DELETE', key), { method: 'DELETE' }).catch(() => {});
+    })();
+    job.catch(() => { try { fs.unlinkSync(result.absolutePath); } catch { /* 已不存在 */ } });
+    this._pending.set(result.absolutePath, job);
+    job.then(() => this._pending.delete(result.absolutePath), () => setTimeout(() => this._pending.delete(result.absolutePath), 600000));
     return result;
+  }
+
+  // 等指定附件拉取完成；返回失败的文件及原因（不在列表里的视为已就绪）
+  static async waitFor(paths: string[]): Promise<{ failed: Array<{ path: string; error: string }> }> {
+    const failed: Array<{ path: string; error: string }> = [];
+    await Promise.all(paths.map(async (p) => {
+      const job = this._pending.get(p);
+      if (!job) return;
+      try { await job; } catch (e: any) { failed.push({ path: p, error: String(e?.message || e) }); }
+    }));
+    return { failed };
   }
 
   // BCE v1 预签名 URL（只签 host 头，query 中带 authorization）

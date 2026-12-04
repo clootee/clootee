@@ -712,8 +712,13 @@ export class Server {
         BosUpload.target(String(req.query.id || ''), String(req.query.name || ''))),
     );
     app.post('/api/session/upload-bos', (req, res) =>
-      this._wrapAsync(res, 'session.uploadBos', () =>
+      this._wrap(res, 'session.uploadBos', () =>
         BosUpload.fetchToSession(String(req.body.id || ''), String(req.body.name || ''), String(req.body.key || ''))),
+    );
+
+    app.post('/api/session/upload-wait', (req, res) =>
+      this._wrapAsync(res, 'session.uploadWait', () =>
+        BosUpload.waitFor(Array.isArray(req.body?.paths) ? req.body.paths.map(String) : [])),
     );
 
     // ── 会话文件（聊天附件预览/下载） ──
