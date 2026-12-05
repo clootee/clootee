@@ -50,24 +50,66 @@ export class BosUpload {
 
   // 后台拉取中的附件：absolutePath → 拉取 Promise。发送消息前前端调 waitFor 等它们落盘
   private static _pending = new Map<string, Promise<void>>();
+  // 拉取进度：前端上传进度以"落到本地"为准，轮询 progress 直到 done
+  private static _progress = new Map<string, { loaded: number; total: number; done: boolean; error?: string }>();
+  private static readonly STALL_MS = 120000; // 两分钟没有新数据视为卡死
 
-  // 前端 PUT 完成后调用：先占好 tmp/ 文件名立即返回（跨洋拉取要几十秒，不让上传卡住），
-  // 再在后台从 BOS 拉回覆盖占位文件，拉完删掉 BOS 中转副本
+  // 前端 PUT 完成后调用：先占好 tmp/ 文件名立即返回，再在后台从 BOS 流式拉回（边下边写，不占内存），
+  // 拉完删掉 BOS 中转副本
   static fetchToSession(sessionId: string, filename: string, key: string): UploadResult {
     const cfg = this.config();
     if (!cfg) throw new Error('BosUpload.fetchToSession: BOS 未配置');
     if (!key || !key.startsWith(cfg.prefix) || key.includes('..')) throw new Error(`BosUpload.fetchToSession: invalid key=${key}`);
     const result = Uploader.save(sessionId, filename, Buffer.from([0]));
+    const dest = result.absolutePath;
+    const prog = { loaded: 0, total: 0, done: false } as { loaded: number; total: number; done: boolean; error?: string };
+    this._progress.set(dest, prog);
     const job = (async () => {
-      const r = await fetch(this._presign(cfg, 'GET', key));
-      if (!r.ok) throw new Error(`BOS 下载失败 HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`);
-      fs.writeFileSync(result.absolutePath, Buffer.from(await r.arrayBuffer()));
-      fetch(this._presign(cfg, 'DELETE', key), { method: 'DELETE' }).catch(() => {});
+      const ac = new AbortController();
+      let timer: NodeJS.Timeout | undefined;
+      const kick = () => { if (timer) clearTimeout(timer); timer = setTimeout(() => ac.abort(), this.STALL_MS); };
+      kick();
+      const tmp = dest + '.part';
+      try {
+        const r = await fetch(this._presign(cfg, 'GET', key), { signal: ac.signal });
+        if (!r.ok || !r.body) throw new Error(`BOS 下载失败 HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`);
+        prog.total = Number(r.headers.get('content-length') || 0);
+        const out = fs.createWriteStream(tmp);
+        const reader = (r.body as any).getReader();
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            kick();
+            prog.loaded += value.length;
+            if (!out.write(value)) await new Promise<void>((ok) => out.once('drain', () => ok()));
+          }
+        } finally {
+          await new Promise<void>((ok, bad) => out.end((e: any) => (e ? bad(e) : ok())));
+        }
+        if (prog.total && prog.loaded !== prog.total) throw new Error(`BOS 下载不完整 ${prog.loaded}/${prog.total}`);
+        fs.renameSync(tmp, dest);
+        fetch(this._presign(cfg, 'DELETE', key), { method: 'DELETE' }).catch(() => {});
+      } catch (e: any) {
+        try { fs.unlinkSync(tmp); } catch { /* 无 */ }
+        throw ac.signal.aborted ? new Error('BOS 下载超时（2 分钟无数据）') : e;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     })();
-    job.catch(() => { try { fs.unlinkSync(result.absolutePath); } catch { /* 已不存在 */ } });
-    this._pending.set(result.absolutePath, job);
-    job.then(() => this._pending.delete(result.absolutePath), () => setTimeout(() => this._pending.delete(result.absolutePath), 600000));
+    job.then(() => { prog.done = true; }, (e) => {
+      prog.done = true; prog.error = String(e?.message || e);
+      try { fs.unlinkSync(dest); } catch { /* 已不存在 */ }
+    });
+    this._pending.set(dest, job);
+    const cleanup = () => setTimeout(() => { this._pending.delete(dest); this._progress.delete(dest); }, 600000);
+    job.then(() => { this._pending.delete(dest); cleanup(); }, cleanup);
     return result;
+  }
+
+  // 查询拉取进度；不在表里视为已完成
+  static progress(p: string): { loaded: number; total: number; done: boolean; error?: string } {
+    return this._progress.get(p) || { loaded: 0, total: 0, done: true };
   }
 
   // 等指定附件拉取完成；返回失败的文件及原因（不在列表里的视为已就绪）

@@ -718,6 +718,9 @@ export class Server {
         BosUpload.fetchToSession(String(req.body.id || ''), String(req.body.name || ''), String(req.body.key || ''))),
     );
 
+    app.get('/api/session/upload-progress', (req, res) =>
+      this._wrap(res, 'session.uploadProgress', () => BosUpload.progress(String(req.query.path || ''))),
+    );
     app.post('/api/session/upload-wait', (req, res) =>
       this._wrapAsync(res, 'session.uploadWait', () =>
         BosUpload.waitFor(Array.isArray(req.body?.paths) ? req.body.paths.map(String) : [])),

@@ -4673,12 +4673,13 @@ async function uploadSmart(file, fname, onProgress) {
     if (j && j.success) target = j.data;
   } catch (e) {}
   if (!target || target.mode !== 'bos') return uploadOne(file, fname, onProgress);
+  let bosDone = null;
   try {
     await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       Upload.xhr = xhr;
       xhr.open('PUT', target.url);
-      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total * 95); };
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total * 50); };
       xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error('BOS HTTP ' + xhr.status)));
       xhr.onerror = () => reject(new Error('BOS network error'));
       xhr.onabort = () => reject(new Error('__canceled__'));
@@ -4691,13 +4692,31 @@ async function uploadSmart(file, fname, onProgress) {
     });
     const j = await r.json();
     if (!j || !j.success) throw new Error((j && j.error) || 'upload-bos failed');
-    onProgress(100);
-    return j.data;
+    bosDone = j.data;
   } catch (e) {
     if (e && e.message === '__canceled__' || Upload.canceled) throw new Error('__canceled__');
     console.warn('BOS upload failed, falling back to direct upload:', e);
     return uploadOne(file, fname, onProgress);
   }
+  // 进度以"文件落到服务器本地"为准：后 50% 跟随服务端从 BOS 拉取的进度
+  for (;;) {
+    if (Upload.canceled) throw new Error('__canceled__');
+    let p = null;
+    try {
+      const r = await fetch('/api/session/upload-progress?path=' + encodeURIComponent(bosDone.absolutePath), { headers: { 'x-auth-token': TOKEN } });
+      const j = await r.json();
+      if (j && j.success) p = j.data;
+    } catch (e) {}
+    if (p) {
+      if (p.error) throw new Error(p.error);
+      const total = p.total || file.size;
+      onProgress(50 + (total ? Math.min(1, p.loaded / total) : 0) * (p.done ? 50 : 49.9));
+      if (p.done) break;
+    }
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  onProgress(100);
+  return bosDone;
 }
 async function uploadFiles(files) {
   if (!files || !files.length) return;
