@@ -6220,18 +6220,7 @@ async function addTask() {
   if (!(await MultiUi.ensureEngines(scope)) || selection !== sessionSelectionVersion) return;
   if (!(await SessionLimitUi.prepare(1)) || selection !== sessionSelectionVersion) return;
   if (!(await PromptCacheUi.ensure()) || selection !== sessionSelectionVersion) return;
-  // BOS 直传的附件在服务端后台拉取，发送前等它们落盘，免得引擎读到占位文件
-  if (Attach.items.length) {
-    try {
-      const r = await fetch('/api/session/upload-wait', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': TOKEN },
-        body: JSON.stringify({ paths: Attach.items.map((x) => x.absolutePath).filter(Boolean) }),
-      });
-      const j = await r.json();
-      const bad = (j && j.success && j.data && j.data.failed) || [];
-      if (bad.length) { alert(T('uploadFailed') + ':\n' + bad.map((b) => b.path.split('/').pop() + ': ' + b.error).join('\n')); return; }
-    } catch (e) {}
-  }
+  // 附件在上传阶段已落到服务器本地（进度以落盘为准），提交时只发路径，不做任何等待
   const prepared = await CostUi.prepare([applyQuickPrefix(applySlashPrefix(raw))], scope);
   if (!prepared || selection !== sessionSelectionVersion || State.sessionId !== target) return;
   if (prepared.sessionId !== target) {
