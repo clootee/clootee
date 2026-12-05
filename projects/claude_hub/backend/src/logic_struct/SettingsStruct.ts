@@ -91,6 +91,7 @@ export interface AppSettings {
   engineAvail?: Record<Engine, boolean>;
   // 只读输出：true = 落盘/出厂的默认引擎那个没装，实际已自动改用另一个可用引擎
   defaultEngineFallback?: boolean;
+  savedDefaultEngine?: Engine; // 用户实际保存的默认引擎（未做可用性回退）
 }
 
 // 未落盘过 runAsUser* 时的动态默认值：Linux/macOS 下用 root 起的服务 → 默认启用、默认用户 claudeuser；
@@ -157,6 +158,7 @@ export class SettingsStruct {
       runAsUserName,
       engineAvail: avail,
       defaultEngineFallback: fallback,
+      savedDefaultEngine: wanted,
     };
   }
 

@@ -1,10 +1,10 @@
 {
-  "version": "3.1.54",
+  "version": "3.1.55",
   "minVersion": "2.0.0",
   "force": false,
-  "releasedAt": "2026-12-03",
+  "releasedAt": "2026-12-05",
   "notesI18n": {
-    "zh": "Claude Code 缺少会话文件时，从已保存的任务和轨迹中显示对话。",
-    "en": "Show saved prompts and recorded replies when a Claude Code transcript is missing."
+    "zh": "新建会话始终使用你设置的默认引擎，不再被自动换成 Codex；默认引擎同时保存到服务器，换浏览器也一致。",
+    "en": "New sessions always use your chosen default engine and no longer silently switch to Codex; the choice is also saved on the server."
   }
 }

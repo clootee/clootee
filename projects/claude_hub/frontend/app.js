@@ -8303,19 +8303,26 @@ async function startApp() {
 }
 
 // ── 设置：默认引擎（仅保存在当前浏览器，不采用后端全局偏好） ──
+let ServerDefaultEngine = '';
 function readBrowserDefaultEngine(avail) {
-  let wanted = 'claude';
+  const ok = (e) => ['claude', 'codex', 'antigravity'].includes(e);
+  // 用户明确选过的引擎永远优先，不因探测暂时失败被静默换成别的引擎
   try {
     const saved = localStorage.getItem('defaultEngine');
-    if (['claude', 'codex', 'antigravity'].includes(saved)) wanted = saved;
+    if (ok(saved)) return saved;
   } catch { /* 禁用本地存储时仍可打开页面 */ }
+  // 本浏览器没选过：沿用服务器保存的默认引擎（换设备/浏览器也一致）
+  if (ok(ServerDefaultEngine)) return ServerDefaultEngine;
+  const wanted = 'claude';
   return avail && !avail[wanted] ? ['claude', 'codex', 'antigravity'].find(engine => avail[engine]) || wanted : wanted;
 }
 function saveBrowserDefaultEngine(engine) {
   if (!['claude', 'codex', 'antigravity'].includes(engine)) return false;
   try {
     localStorage.setItem('defaultEngine', engine);
-  } catch { return false; }
+  } catch { /* 仍写服务器 */ }
+  ServerDefaultEngine = engine;
+  api('/api/settings', { defaultEngine: engine }).catch((e) => console.warn('save defaultEngine', e));
   State.settings.defaultEngine = readBrowserDefaultEngine(State.settings.engineAvail);
   return true;
 }
@@ -8329,6 +8336,7 @@ async function loadSettings() {
     const s = await api('/api/settings');
     if (s && s.platform) State.settings.platform = s.platform;
     if (s && s.engineAvail) State.settings.engineAvail = s.engineAvail;
+    if (s && s.savedDefaultEngine) ServerDefaultEngine = s.savedDefaultEngine;
     State.settings.defaultEngine = readBrowserDefaultEngine(State.settings.engineAvail);
     if (s) {
       State.settings.multiEngine = s.multiEngine || { enabled: false, engines: [] };
