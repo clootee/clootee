@@ -6213,7 +6213,7 @@ async function addTask() {
       if (bad.length) { alert(T('uploadFailed') + ':\n' + bad.map((b) => b.path.split('/').pop() + ': ' + b.error).join('\n')); return; }
     } catch (e) {}
   }
-  const prepared = await CostUi.prepare([applyQuickPrefix(applySlashPrefix(raw))]);
+  const prepared = await CostUi.prepare([applyQuickPrefix(applySlashPrefix(raw))], scope);
   if (!prepared || selection !== sessionSelectionVersion || State.sessionId !== target) return;
   if (prepared.sessionId !== target) {
     await loadSessions();
@@ -6227,6 +6227,7 @@ async function addTask() {
   Attach.items = [];
   renderAttachBar();
   clearNotices(); // 新消息开始 → 清掉上一轮遗留的失败提示
+  if (prepared.background) { clearSlashPrefix(); for (const a of keepAttach) if (a.url) URL.revokeObjectURL(a.url); return; } // 后台压缩后由服务端自动发送
   try {
     await api(State.session?.multiGroup ? '/api/multi/submit' : '/api/task/add', { ...prepared, scope });
     clearSlashPrefix(); // 单次使用：发送成功后自动摘掉标记
@@ -6282,7 +6283,7 @@ async function submitTasks() {
   if (!(await MultiUi.ensureEngines(scope)) || selection !== sessionSelectionVersion) return;
   if (!(await SessionLimitUi.prepare(prompts.length)) || selection !== sessionSelectionVersion) return;
   if (!(await PromptCacheUi.ensure()) || selection !== sessionSelectionVersion) return;
-  const prepared = await CostUi.prepare(prompts.map(applyQuickPrefix));
+  const prepared = await CostUi.prepare(prompts.map(applyQuickPrefix), scope);
   if (!prepared || selection !== sessionSelectionVersion || State.sessionId !== target) return;
   if (prepared.sessionId !== target) {
     await loadSessions();
@@ -6290,7 +6291,7 @@ async function submitTasks() {
     await selectSession(prepared.sessionId);
     if (State.sessionId !== prepared.sessionId || State.session?.id !== prepared.sessionId) return;
   }
-  await api(State.session?.multiGroup ? '/api/multi/submit' : '/api/task/add', { ...prepared, scope });
+  if (!prepared.background) await api(State.session?.multiGroup ? '/api/multi/submit' : '/api/task/add', { ...prepared, scope });
   closeTasksModal();
 }
 

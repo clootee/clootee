@@ -39,7 +39,8 @@ const EngineRecovery = {
     const engine = this.missingEngine(message);
     if (!engine || (taskId && this.seen.has(taskId))) return Promise.resolve(false);
     if (taskId) this.seen.add(taskId);
-    return this.ensure(engine, true);
+    // 报错可能来自旧的失效路径（引擎刚被升级/重装）。后端重探（refresh=1 会清解析缓存）后若已可用就不弹安装框。
+    return this.ensure(engine, false);
   },
   open(status, forcedEngine = null, engines = ['claude', 'codex']) {
     if (this.pending) return this.pending;

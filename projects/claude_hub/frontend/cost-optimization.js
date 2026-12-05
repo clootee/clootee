@@ -69,7 +69,7 @@ const CostUi = {
     $('costContinue').hidden = c.strict && c.blocked && !c.compactProof;
     $('costCompactContinue').disabled = $('costCompact').disabled = !c.canCompact;
   },
-  async prepare(prompts) {
+  async prepare(prompts, scope) {
     if (this.pending) return null;
     const id = State.sessionId;
     if (State.session?.engine !== 'claude' || this.policy().mode === 'off') return { sessionId: id, prompts };
@@ -77,9 +77,9 @@ const CostUi = {
     if (this.pending) return null;
     if (State.sessionId !== id) return null;
     if (!check.blocked) return { sessionId: id, prompts };
-    return this.choose(id, prompts, check);
+    return this.choose(id, prompts, check, scope);
   },
-  choose(id, prompts, initial) {
+  choose(id, prompts, initial, scope) {
     const modal = $('costGuardModal');
     this.pending = true;
     this.applyText();
@@ -144,7 +144,17 @@ const CostUi = {
           else busy(false);
         } catch (e) { failed(e); }
       };
-      $('costCompactContinue').onclick = () => compact(true);
+      // 压缩并继续：交给服务端后台完成（压缩 → 批准 → 入队），弹窗立即关闭，用户可以去干别的
+      $('costCompactContinue').onclick = async () => {
+        if (working || State.sessionId !== id) return;
+        busy(true);
+        try {
+          const r = await api('/api/cost/compactSend', { sessionId: id, prompts, scope });
+          result = { sessionId: id, prompts, background: true };
+          modal.close();
+          this.watch(r.jobId, id, prompts);
+        } catch (e) { failed(e); }
+      };
       $('costCompact').onclick = () => compact(false);
       $('costNew').onclick = async () => {
         if (working || State.sessionId !== id) return;
@@ -185,6 +195,26 @@ const CostUi = {
         } catch (e) { failed(e); }
       };
     });
+  },
+  async watch(jobId, sessionId, prompts) {
+    const msg = (level, message) => pushNotice({ sessionId, level, message });
+    msg('warn', T('costCompactBackground'));
+    for (let misses = 0; misses < 60;) {
+      await new Promise(r => setTimeout(r, 4000));
+      let job;
+      try { job = await api('/api/cost/compactSend?jobId=' + encodeURIComponent(jobId)); misses = 0; }
+      catch (e) { if (String(e.message || '').includes('job_not_found')) return; misses++; continue; } // 网络抖动/手机切后台：继续等
+      if (job.state === 'running') continue;
+      if (job.state === 'done') {
+        State.notices = State.notices.filter(n => !(n.sessionId === sessionId && n.message === T('costCompactBackground')));
+        renderNotices();
+        return;
+      }
+      msg('error', T('costCompactBackgroundFailed') + this.errorText(job.error || ''));
+      const ta = $('taskInput');
+      if (State.sessionId === sessionId && ta && !ta.value.trim()) ta.value = prompts.join('\n\n');
+      return;
+    }
   },
   errorText(message) {
     const codes = ['cost_cheap_model_unavailable', 'cost_classification_invalid', 'cost_context_missing', 'cost_compact_not_confirmed',

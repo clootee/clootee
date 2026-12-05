@@ -2,6 +2,7 @@ import { MultiEngine } from '../logic_realize/MultiEngine';
 // HTTP + WebSocket 服务（入口层）：只接收请求、转发给 logic_realize，不写业务逻辑
 import express, { Request, Response } from 'express';
 import * as http from 'http';
+import * as crypto from 'crypto';
 import * as path from 'path';
 import { WebSocketServer } from 'ws';
 import { AppConfig } from '../config/AppConfig';
@@ -58,6 +59,7 @@ const SERVER_STARTED_AT = Date.now();
 export class Server {
   // 慢请求阈值（毫秒）：超过就在日志里留一条 WARN
   private static readonly SLOW_REQUEST_MS = 500;
+  private static _compactJobs = new Map<string, { state: 'running' | 'done' | 'error'; error: string; result: unknown; at: number }>();
 
   static start(): void {
     const app = express();
@@ -814,6 +816,42 @@ export class Server {
     );
     app.post('/api/cost/compact', (req, res) =>
       this._wrapAsync(res, 'cost.compact', () => CostOptimizer.compact(String(req.body.sessionId || ''))),
+    );
+    // 压缩并继续（后台）：立即返回 jobId，压缩 → 批准 → 入队全在服务端完成。
+    // 压缩常耗时数分钟，同步请求会被反代/手机浏览器断开（Failed to fetch），且用户只能盯着弹窗等。
+    app.post('/api/cost/compactSend', (req, res) =>
+      this._wrap(res, 'cost.compactSend', () => {
+        const sessionId = String(req.body.sessionId || '');
+        const prompts: string[] = (Array.isArray(req.body.prompts) ? req.body.prompts : []).map(String);
+        const scope = req.body.scope;
+        if (!prompts.length) throw new Error('prompts required');
+        if (scope !== undefined && scope !== 'all' && scope !== 'current') throw new Error('Invalid delivery scope');
+        const jobId = crypto.randomBytes(12).toString('hex');
+        const job = { state: 'running' as 'running' | 'done' | 'error', error: '', result: null as unknown, at: Date.now() };
+        for (const [k, v] of Server._compactJobs) if (Date.now() - v.at > 3600000) Server._compactJobs.delete(k);
+        Server._compactJobs.set(jobId, job);
+        void (async () => {
+          try {
+            const r = await CostOptimizer.compact(sessionId);
+            const approvals = prompts.map(p => MultiEngine.withSession(SessionManager.getSession(sessionId), () => CostOptimizer.approve(sessionId, p, r.check.fingerprint, r.compactProof)));
+            MultiEngine.submit(sessionId, prompts, approvals.map(String), scope);
+            job.result = { beforeTokens: r.beforeTokens, afterTokens: r.afterTokens, usd: r.usd };
+            job.state = 'done';
+          } catch (e) {
+            job.error = (e as Error)?.message || String(e);
+            job.state = 'error';
+            Logger.error('Server', 'compactSend failed', { sessionId, message: job.error });
+          }
+        })();
+        return { jobId };
+      }),
+    );
+    app.get('/api/cost/compactSend', (req, res) =>
+      this._wrap(res, 'cost.compactSendStatus', () => {
+        const job = Server._compactJobs.get(String(req.query.jobId || ''));
+        if (!job) throw new Error('job_not_found');
+        return { state: job.state, error: job.error, result: job.result };
+      }),
     );
     app.post('/api/cost/migrate', async (req, res) => {
       res.setHeader('Content-Type', 'application/x-ndjson');

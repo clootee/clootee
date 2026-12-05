@@ -50,6 +50,8 @@ const DICT = {
   securityStatusFailed: {"en": "Could not connect to the workspace. Retry after checking that Clootee is running.", "zh": "暂时无法连接工作台，请确认 Clootee 正在运行后重试。"},
   securityLocalOnly: {"en": "No security password is set. Use this tool on the computer running Clootee, or enable a security password there before remote access.", "zh": "当前未设置安全密码，请在运行 Clootee 的电脑上直接使用；如需远程访问，请先在该电脑中主动启用安全密码。"},
   engineRecoveryRetryAction: { en: 'Retry the previous action after installing the missing engine.', zh: '安装缺失引擎后，请重试刚才的操作。' },
+  costCompactBackground: {"en": "Compacting in the background; your message will be sent automatically when done.", "zh": "正在后台压缩上下文，完成后会自动发送你的消息，可以先去做别的。"},
+  costCompactBackgroundFailed: {"en": "Background compaction failed, message not sent: ", "zh": "后台压缩失败，消息未发送（已放回输入框）："},
   engineRecoveryTitle: {"en": "Install missing AI engines", "zh": "安装缺失的 AI 引擎"},
   engineRecoveryMissing: {"en": "{engines} is not installed. Install all missing engines now? This uses the same installer as Settings and selects a download mirror automatically.", "zh": "尚未安装 {engines}。是否立即安装全部缺失引擎？安装方式与设置页相同，会自动选择下载源。"},
   engineRecoveryInstall: {"en": "Install missing engines", "zh": "安装全部缺失引擎"},

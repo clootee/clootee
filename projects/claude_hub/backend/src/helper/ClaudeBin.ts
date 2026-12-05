@@ -23,7 +23,9 @@ export class ClaudeBin {
 
   static resolve(configured: string, preferBundled = false): ResolvedBin {
     const key = `${preferBundled ? 'B' : 'S'}:${configured}`;
-    if (this._cache[key]) return this._cache[key];
+    const hit = this._cache[key];
+    // 缓存的绝对路径失效（引擎被升级/删除）→ 重新解析，避免一直 spawn ENOENT
+    if (hit && (!path.isAbsolute(hit.bin) || fs.existsSync(hit.bin)) && hit.prefixArgs.every(a => fs.existsSync(a))) return hit;
     const r = this._compute(configured, preferBundled);
     this._cache[key] = r;
     return r;
@@ -45,7 +47,8 @@ export class ClaudeBin {
     const bundled = () => this._resolveBundled();
     const system = () => this._resolveSystem(configured);
 
-    const order = preferBundled ? [bundled, system] : [system, bundled];
+    const salvage = () => this._resolveSalvage(configured);
+    const order = preferBundled ? [bundled, system, salvage] : [system, bundled, salvage];
     for (const fn of order) {
       const r = fn();
       if (r) return r;
@@ -66,13 +69,53 @@ export class ClaudeBin {
         const abs = this._loginShellWhich(bin);
         return abs ? { bin: abs, prefixArgs: [], useShell: false } : null;
       }
-      // Unix 下 claude 是带 shebang 的脚本/软链；仅当能在 PATH 找到时才采用
-      return this._existsOnPath(bin) ? { bin, prefixArgs: [], useShell: false } : null;
+      // Unix 下 claude 是带 shebang 的脚本/软链；解析成绝对路径并确认软链目标真实存在
+      const abs = this._which(bin);
+      return abs ? { bin: abs, prefixArgs: [], useShell: false } : null;
     }
     const direct = this._whereExe('claude.exe');
     if (direct) return { bin: direct, prefixArgs: [], useShell: false };
     const fromCmd = this._resolveFromCmd(this._whereFirst('claude.cmd'));
     return fromCmd;
+  }
+
+  // 兜底：PATH 上的 claude 软链断了（npm 全局包的 bin/claude.exe 被自更新/中断安装删掉，
+  // 但平台包里的原生二进制还在），或装在常见目录却不在服务 PATH 里 → 直接找真实可执行文件。
+  private static _resolveSalvage(configured: string): ResolvedBin | null {
+    if (process.platform === 'win32') return null;
+    const name = configured && !path.isAbsolute(configured) ? configured : 'claude';
+    const ok = (p: string) => { try { fs.accessSync(p, fs.constants.X_OK); return fs.statSync(p).isFile(); } catch { return false; } };
+    const pkgDirs = new Set<string>();
+    const dirs = [...String(process.env.PATH || '').split(':'), '/usr/local/bin', '/usr/bin'];
+    for (const dir of dirs) {
+      if (!dir) continue;
+      const link = path.join(dir, name);
+      try {
+        if (!fs.lstatSync(link).isSymbolicLink()) continue;
+        const target = path.resolve(dir, fs.readlinkSync(link));
+        // 逐层跟随（可能是软链的软链），只要指向 @anthropic-ai/claude-code 就记下包目录
+        let cur = target;
+        for (let i = 0; i < 5; i++) {
+          const m = /^(.*\/@anthropic-ai\/claude-code)(?:\/|$)/.exec(cur);
+          if (m) { pkgDirs.add(m[1]); break; }
+          try { cur = path.resolve(path.dirname(cur), fs.readlinkSync(cur)); } catch { break; }
+        }
+      } catch { /* 不存在 */ }
+    }
+    const plat = `${process.platform}-${process.arch}`;
+    for (const pkg of pkgDirs) {
+      for (const sub of [plat, `${plat}-musl`]) {
+        const exe = path.join(pkg, 'node_modules', '@anthropic-ai', `claude-code-${sub}`, 'claude');
+        if (ok(exe)) return { bin: exe, prefixArgs: [], useShell: false };
+      }
+      const cli = path.join(pkg, 'cli.js');
+      if (fs.existsSync(cli)) return { bin: OutEnd.nodeExe() || process.execPath, prefixArgs: [cli], useShell: false };
+    }
+    const home = process.env.HOME || '';
+    for (const p of [home && path.join(home, '.local/bin/claude'), home && path.join(home, '.claude/local/claude')]) {
+      if (p && ok(p)) return { bin: p, prefixArgs: [], useShell: false };
+    }
+    return null;
   }
 
   // out_end 内置便携版
@@ -85,6 +128,17 @@ export class ClaudeBin {
     }
     // Windows：从 .cmd 解析底层 cli.js 或 claude.exe
     return this._resolveFromCmd(cmd);
+  }
+
+  private static _which(bin: string): string | null {
+    if (path.isAbsolute(bin)) return fs.existsSync(bin) ? bin : null;
+    try {
+      const out = execSync(`command -v ${bin}`, { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      const p = out.trim().split(/\r?\n/)[0] || '';
+      return p && path.isAbsolute(p) && fs.existsSync(p) ? p : null;
+    } catch {
+      return null;
+    }
   }
 
   private static _existsOnPath(bin: string): boolean {
