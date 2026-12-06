@@ -199,6 +199,11 @@ const CostUi = {
   async watch(jobId, sessionId, prompts) {
     const msg = (level, message) => pushNotice({ sessionId, level, message });
     msg('warn', T('costCompactBackground'));
+    setSessionCompacting(sessionId, true);
+    try { await this.poll(jobId, sessionId, prompts); } finally { setSessionCompacting(sessionId, false); }
+  },
+  async poll(jobId, sessionId, prompts) {
+    const msg = (level, message) => pushNotice({ sessionId, level, message });
     for (let misses = 0; misses < 60;) {
       await new Promise(r => setTimeout(r, 4000));
       let job;

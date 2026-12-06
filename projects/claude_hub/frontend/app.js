@@ -19,6 +19,7 @@ const State = {
   session: null,
   settings: { defaultEngine: readBrowserDefaultEngine(), engineAvail: null, platform: '', allowLan: false, preferBundled: false, outEndReady: false, systemPrompt: '', templateCollectionPath: '', quickGroups: [], autoCompact: { mode: 'auto', tokens: 200000 }, lanUrls: [], port: 0, version: '', runAsUserEnabled: false, runAsUserName: 'claudeuser' }, // 默认引擎 + 服务器平台 + 访问/运行时 + 局域网地址 + 软件版本号 + 以系统用户运行（默认引擎存浏览器，其余从后端 /api/settings 加载）
   running: new Set(),                     // 正在执行任务的会话 id 集合（驱动侧栏"执行中"标识）
+  compacting: new Set(),                 // 「压缩并继续」后台压缩中的会话 id：压缩完才真正入队，期间也算执行中
   runningTasks: new Map(),                // 会话 id → 该会话正在跑的任务 id 集合；running 即它的非空键集（排队新消息不会误清执行中）
   justFinished: new Set(),                // 刚从执行中变为停止、且用户尚未点开查看的会话 id（驱动侧栏"刚执行"醒目标识，区别于状态"已完成"）
   justFinishedSeen: new Set(),            // 在「刚执行完」筛选下被点开（已清除待读）的会话 id：本轮筛选内继续保留在列表中，避免点一个少一个
@@ -1645,7 +1646,14 @@ function rebuildRunning() {
     const ids = (s.tasks || []).filter((t) => t.status === 'running').map((t) => t.id);
     if (ids.length) State.runningTasks.set(s.id, new Set(ids));
   }
-  State.running = new Set(State.runningTasks.keys());
+  State.running = new Set([...State.runningTasks.keys(), ...State.compacting]);
+}
+// 后台压缩开始/结束：同步侧栏执行中、消息区工作动画与按钮状态
+function setSessionCompacting(sessionId, on) {
+  if (on) { State.compacting.add(sessionId); State.running.add(sessionId); State.justFinished.delete(sessionId); }
+  else { State.compacting.delete(sessionId); if (!State.runningTasks.has(sessionId)) State.running.delete(sessionId); }
+  renderSessions();
+  if (State.sessionId === sessionId) { syncTypingIndicator(); refreshPauseBtn(); }
 }
 // 依据一条任务事件更新"执行中"集合（running→加入；该任务结束→移除）
 // ⚠ 必须按任务 id 记账：一个会话在跑的同时还能追加排队消息，而排队会广播 status='pending' 的任务事件。
@@ -1663,7 +1671,7 @@ function updateRunningFromTask(sessionId, task) {
     ids.delete(task.id);
     if (ids.size === 0) State.runningTasks.delete(sessionId);
   }
-  const after = State.runningTasks.has(sessionId);
+  const after = State.runningTasks.has(sessionId) || State.compacting.has(sessionId);
   let reordered = false;
   if (after) {
     State.running.add(sessionId);
@@ -2666,7 +2674,7 @@ async function selectSession(id) {
     State.running.add(id);
   } else {
     State.runningTasks.delete(id);
-    State.running.delete(id);
+    if (!State.compacting.has(id)) State.running.delete(id);
   }
   // 工作台模式：同步当前会话所属根目录，让文件抽屉 / 上传 / 「前往」等按会话目录工作
   if (State.session && State.session.rootId && State.rootId !== MultiUi.displayRoot(State.session)) {
@@ -3894,7 +3902,7 @@ function showServerError(message) {
 
 // 当前会话是否有任务在执行
 function isSessionRunning() {
-  return !!(State.session?.tasks || []).some((t) => t.status === 'running');
+  return State.compacting.has(State.sessionId) || !!(State.session?.tasks || []).some((t) => t.status === 'running');
 }
 // 执行中：在消息区底部显示一个动画气泡（"执行中…"）；非执行中则移除
 function syncTypingIndicator() {
@@ -8375,7 +8383,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}+dirs.2`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+compact.1`;
 }
 async function openFolder() {
   const root = currentRoot();
