@@ -1,7 +1,60 @@
 // Optional tools never block authentication or the first workspace view.
+// Source mode (no bundled manifest) loads the vendor files on first use.
+const OPTIONAL_ASSETS = {
+  charts: ['vendor/echarts.min.js?v=20260820a'],
+  sheets: ['vendor/xlsx.full.min.js?v=20260820a'],
+  qr: ['vendor/qrcode.min.js?v=20260827a'],
+  editor: [
+    'vendor/cm/codemirror.min.js',
+    'vendor/cm/addon/edit/matchbrackets.min.js',
+    'vendor/cm/addon/edit/closebrackets.min.js',
+    'vendor/cm/addon/selection/active-line.min.js',
+    'vendor/cm/addon/mode/simple.min.js',
+    'vendor/cm/mode/xml/xml.min.js',
+    'vendor/cm/mode/javascript/javascript.min.js',
+    'vendor/cm/mode/css/css.min.js',
+    'vendor/cm/mode/htmlmixed/htmlmixed.min.js',
+    'vendor/cm/mode/clike/clike.min.js',
+    'vendor/cm/mode/php/php.min.js',
+    'vendor/cm/mode/python/python.min.js',
+    'vendor/cm/mode/ruby/ruby.min.js',
+    'vendor/cm/mode/go/go.min.js',
+    'vendor/cm/mode/rust/rust.min.js',
+    'vendor/cm/mode/shell/shell.min.js',
+    'vendor/cm/mode/sql/sql.min.js',
+    'vendor/cm/mode/yaml/yaml.min.js',
+    'vendor/cm/mode/markdown/markdown.min.js',
+    'vendor/cm/mode/sass/sass.min.js',
+    'vendor/cm/mode/dart/dart.min.js',
+    'vendor/cm/mode/swift/swift.min.js'
+  ]
+};
+const _optionalLoads = Object.create(null);
+function _loadOptionalScript(src) {
+  return new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = src;
+    el.async = false;
+    el.onload = () => resolve();
+    el.onerror = () => { el.remove(); reject(new Error('Failed to load ' + src)); };
+    document.head.appendChild(el);
+  });
+}
 async function ensureOptionalAsset(group, element) {
   try {
-    if (window.ClooteeAssets) await window.ClooteeAssets.load(group);
+    if (window.ClooteeAssets) {
+      await window.ClooteeAssets.load(group);
+      return true;
+    }
+    const files = OPTIONAL_ASSETS[group];
+    if (files) {
+      if (!_optionalLoads[group]) {
+        _optionalLoads[group] = (async () => {
+          for (const src of files) await _loadOptionalScript(src);
+        })().catch((error) => { delete _optionalLoads[group]; throw error; });
+      }
+      await _optionalLoads[group];
+    }
     return true;
   } catch (error) {
     if (!element) throw error;
