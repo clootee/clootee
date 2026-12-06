@@ -4665,6 +4665,8 @@ async function shrinkImage(file, fname) {
 }
 async function uploadSmart(file, fname, onProgress) {
   ({ file, fname } = await shrinkImage(file, fname));
+  // 小文件（<20MB，含所有图片）直接传到服务器，一步落地；走 BOS 要再从 BOS 拉回服务器，小文件反而更慢
+  if (file.size < 20 * 1024 * 1024) return uploadOne(file, fname, onProgress);
   let target = null;
   try {
     const r = await fetch('/api/session/upload-target?id=' + encodeURIComponent(State.sessionId) +
