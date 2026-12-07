@@ -41,10 +41,10 @@ function buildWeb(root, output, cdn = '') {
   let html = fs.readFileSync(path.join(frontend, 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(x => x[1].split('?')[0]);
   const styles = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"\s*\/>/g)].map(x => x[1].split('?')[0]);
-  const groups = { core: [], charts: [], sheets: [], editor: [], qr: [] };
-  for (const file of scripts) {
-    const group = file.startsWith('vendor/cm/') ? 'editor' : file.includes('echarts.') ? 'charts' : file.includes('xlsx.') ? 'sheets' : file.includes('qrcode.') ? 'qr' : 'core';
-    groups[group].push(file);
+  const optional = JSON.parse(fs.readFileSync(path.join(frontend, 'vendor/optional-assets.json'), 'utf8'));
+  const groups = { core: scripts };
+  for (const [name, files] of Object.entries(optional)) {
+    groups[name] = files.map(file => file.split('?')[0]);
   }
   if (!groups.core.includes('app.js') || groups.editor.length < 2) throw Error('Unexpected source HTML');
   fs.mkdirSync(path.join(output, 'static'), { recursive: true });
@@ -68,14 +68,6 @@ function buildWeb(root, output, cdn = '') {
 
   // Asset downloads are verified before a single execution, so fallback cannot run the app twice.
   function bootstrap(manifest, cdn, sha256) {
-    const status = document.getElementById('startupStatus');
-    const label = document.getElementById('startupLabel');
-    const english = (localStorage.getItem('lang') || navigator.language).startsWith('en');
-    label.textContent = english ? 'Loading workspace…' : '正在加载工作台…';
-    const started = Date.now();
-    const timer = setInterval(() => {
-      label.textContent = (english ? 'Loading workspace… ' : '正在加载工作台… ') + Math.floor((Date.now() - started) / 1000) + (english ? 's' : '秒');
-    }, 1000);
     const files = new Map(), groups = new Map();
     async function download(url, item, timeout) {
       const controller = new AbortController();
@@ -120,22 +112,13 @@ function buildWeb(root, output, cdn = '') {
       return task;
     }
     window.ClooteeAssets = { load };
-    load('core').then(() => {
+    window.ClooteeAssets.ready = load('core').then(() => {
       if (!window.ClooteeBootReady) throw Error('Workspace did not start');
       return window.ClooteeBootReady;
-    }).then(() => { clearInterval(timer); status.remove(); }).catch(() => {
-      clearInterval(timer);
-      label.textContent = english ? 'Loading failed. Please retry.' : '资源加载失败，请重试。';
-      const button = document.getElementById('startupRetry');
-      button.hidden = false;
-      button.textContent = english ? 'Retry' : '重新加载';
-      button.onclick = () => location.reload();
     });
   }
   html = html.replace(/<script src="[^"]+"><\/script>/g, '').replace(/<link rel="stylesheet" href="[^"]+"\s*\/>/g, '');
-  const critical = '<style>#startupStatus{position:fixed;inset:0;z-index:99999;display:grid;place-content:center;gap:16px;text-align:center;background:var(--bg,#f8fafc);color:var(--text,#0f172a);font:16px system-ui}#startupRetry{padding:10px 24px;cursor:pointer}</style>';
-  html = html.replace('</head>', critical + (cdn ? `<link rel="preconnect" href="${new URL(cdn).origin}" crossorigin>` : '') + '</head>');
-  html = html.replace(/(<body[^>]*>)/, '$1<div id="startupStatus" role="status" aria-live="polite"><span id="startupLabel">正在加载工作台…</span><button id="startupRetry" hidden>重新加载</button></div>');
+  if (cdn) html = html.replace('</head>', `<link rel="preconnect" href="${new URL(cdn).origin}" crossorigin></head>`);
   html = html.replace('</body>', `<script>(${bootstrap.toString()})(${JSON.stringify(manifest)},${JSON.stringify(cdn.replace(/\/$/, ''))},${sha256.toString()});</script></body>`);
   fs.writeFileSync(path.join(output, 'index.html'), html);
   fs.writeFileSync(path.join(output, 'index.html.gz'), zlib.gzipSync(Buffer.from(html), { level: 9 }));

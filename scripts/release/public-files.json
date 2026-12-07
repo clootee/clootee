@@ -19,6 +19,7 @@
     "Linux_Stop.sh",
     "projects/claude_hub/.gitignore",
     "projects/claude_hub/README.md",
+    "projects/claude_hub/frontend/vendor/optional-assets.json",
     "projects/claude_hub/Windows_Start.bat",
     "projects/claude_hub/Windows_Start_pm2.bat",
     "projects/claude_hub/Mac_Start.command",
