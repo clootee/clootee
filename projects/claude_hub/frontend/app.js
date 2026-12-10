@@ -745,6 +745,11 @@ async function refreshSecurityState(timeoutMs = 15000) {
   if (!response.ok) throw new Error(T('securityStatusFailed'));
   const json = await response.json();
   if (!json.success || typeof json.data?.passwordEnabled !== 'boolean') throw new Error(T('securityStatusFailed'));
+  // 插件（如多用户网关）可要求跳转到自己的登录/等待页；未安装插件时不会出现该字段
+  if (typeof json.data.loginUrl === 'string' && json.data.loginUrl.startsWith('/') && location.pathname !== json.data.loginUrl) {
+    location.href = json.data.loginUrl;
+    return new Promise(() => {});
+  }
   SecurityState = json.data;
   securityKnown = true;
   if (!SecurityState.passwordEnabled) {
