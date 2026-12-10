@@ -3715,3 +3715,10 @@ body.rabbit { --session-notice-fg: var(--text); --session-notice-action: var(--t
 .acct-ops { display: flex; gap: 6px; flex-wrap: wrap; }
 .acct-more { display: inline-block; margin-top: 10px; }
 .sx-tag.warn { color: var(--orange, #d29922); }
+
+/* 设置 → 重启 Clootee：进度条与日志 */
+.rs-prog { height: 8px; border-radius: 4px; background: var(--border, #2d3139); overflow: hidden; margin: 10px 0 6px; }
+.rs-prog-bar { height: 100%; width: 0; background: var(--accent, #4c8dff); transition: width .4s ease; }
+.rs-prog.ok .rs-prog-bar { background: var(--green, #3fb950); }
+.rs-prog.err .rs-prog-bar { background: var(--red, #e5534b); }
+.rs-log { max-height: 220px; overflow: auto; font-size: 12px; line-height: 1.5; padding: 8px 10px; margin-top: 8px; border-radius: 6px; background: rgba(0,0,0,.25); white-space: pre-wrap; word-break: break-all; }

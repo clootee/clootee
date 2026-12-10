@@ -3,6 +3,7 @@ import { MultiEngine } from '../logic_realize/MultiEngine';
 import express, { Request, Response } from 'express';
 import * as http from 'http';
 import * as crypto from 'crypto';
+import * as fs from 'fs';
 import * as path from 'path';
 import { WebSocketServer } from 'ws';
 import { AppConfig } from '../config/AppConfig';
@@ -61,7 +62,7 @@ const SERVER_STARTED_AT = Date.now();
 export class Server {
   // 慢请求阈值（毫秒）：超过就在日志里留一条 WARN
   private static readonly SLOW_REQUEST_MS = 500;
-  private static readonly MANAGED_BLOCKED = ['/auth/setup', '/auth/quickstart', '/auth/legacy/disable', '/auth/change', '/auth/reset', '/auth/disable', '/update/apply', '/system/restart'];
+  private static readonly MANAGED_BLOCKED = ['/auth/setup', '/auth/quickstart', '/auth/legacy/disable', '/auth/change', '/auth/reset', '/auth/disable', '/update/apply', '/system/restart', '/system/restart-log'];
   private static readonly MANAGED_SETTING_KEYS = ['allowLan', 'runAsUserEnabled', 'runAsUserName'];
   private static _compactJobs = new Map<string, { state: 'running' | 'done' | 'error'; error: string; result: unknown; at: number }>();
 
@@ -396,6 +397,15 @@ export class Server {
       this._wrapAsync(res, 'system.restart', async () => {
         await UpdateChecker.restartService((error) => Logger.error('Server', 'restart failed', { error }));
         return { restarting: true, running: TaskQueue._runningCount(), instance: `${process.pid}:${SERVER_STARTED_AT}` };
+      }),
+    );
+    // 重启过程的服务端日志（重启脚本写入 logs/update-restart.log），供设置页显示最近一次重启
+    app.get('/api/system/restart-log', (_req, res) =>
+      this._wrap(res, 'system.restartLog', () => {
+        const f = path.join(Paths.LOGS_DIR, 'update-restart.log');
+        const text = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
+        const at = text.lastIndexOf('Launching restart');
+        return { log: (at >= 0 ? text.slice(text.lastIndexOf('\n', at) + 1) : text.slice(-3000)).slice(-4000) };
       }),
     );
     app.get('/api/update/status', (_req, res) => this._ok(res, UpdateChecker.status()));

@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="vendor/cm/codemirror.min.css" />
   <link rel="stylesheet" href="vendor/cm/theme/material-darker.min.css" />
   <link rel="stylesheet" href="dog.css?v=20261110d" />
-  <link rel="stylesheet" href="styles.css?v=20261210access" />
+  <link rel="stylesheet" href="styles.css?v=20261210restart4" />
   <style>
     #startupStatus { position: fixed; inset: 0; z-index: 99999; display: grid; place-content: center; gap: 12px; text-align: center; background: var(--bg, #f8fafc); color: var(--text, #0f172a); font: 16px system-ui; }
     #startupTime { font-size: .875em; font-variant-numeric: tabular-nums; }
@@ -754,7 +754,10 @@
         <div class="sx-pane" id="pane-restart" hidden>
           <div class="sx-note" id="restartNote"></div>
           <button type="button" class="sx-btn sx-btn-primary sx-btn-auto" id="restartBtn"></button>
+          <div class="rs-prog" id="restartProg" hidden><div class="rs-prog-bar" id="restartProgBar"></div></div>
           <div class="sx-note" id="restartStatus"></div>
+          <button type="button" class="sx-btn sx-btn-primary sx-btn-auto" id="restartReloadBtn" hidden></button>
+          <pre class="rs-log" id="restartLog" hidden></pre>
         </div>
 
         <!-- ═══ 板块：我的账号（账号系统开启后，已登录的账号在这里改密码/退出）═══ -->
@@ -1354,7 +1357,7 @@
     </div>
   </dialog>
 
-  <script src="trans.js?v=20261210restart3"></script>
+  <script src="trans.js?v=20261210restart4"></script>
   <script src="workspace.js?v=20261029sessionfix"></script>
   <script src="rootwizard.js?v=20261110permission"></script>
   <script src="health.js?v=20261104runtime"></script>
@@ -1377,6 +1380,6 @@
   <script src="session-limit.js?v=20261016c"></script>
   <script src="engine-recovery.js?v=20261126agy2"></script>
   <script src="multi-engine.js?v=20261130mobile1"></script>
-  <script src="app.js?v=20261210restart3"></script>
+  <script src="app.js?v=20261210restart4"></script>
 </body>
 </html>

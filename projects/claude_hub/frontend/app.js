@@ -10842,48 +10842,82 @@ const AccountUi = {
   },
 };
 
-// ══ 设置 → 重启服务 ══
+// ══ 设置 → 重启 Clootee ══
+// 进度条按阶段推进：请求已受理 → 旧进程退出 → 新进程就绪；日志 = 前端每一步 + 服务端重启脚本的日志
 function fillRestartPane() {
   $('restartNote').textContent = T('restartNote');
   $('restartStatus').textContent = '';
   $('restartStatus').className = 'sx-note';
+  $('restartProg').hidden = true;
+  $('restartLog').hidden = true;
+  $('restartLog').textContent = '';
+  $('restartReloadBtn').hidden = true;
+  $('restartReloadBtn').textContent = T('restartReload');
+  $('restartReloadBtn').onclick = () => location.reload();
   const btn = $('restartBtn');
   btn.textContent = T('restartBtn');
   btn.disabled = false;
   btn.onclick = restartService;
 }
 async function restartService() {
-  const btn = $('restartBtn'), st = $('restartStatus');
+  const btn = $('restartBtn'), st = $('restartStatus'), prog = $('restartProg'), bar = $('restartProgBar'), logEl = $('restartLog');
   let running = 0;
   try { running = Number((await api('/api/runtime/busy')).running) || 0; } catch {}
   if (!confirm(running ? T('restartBusy').replace('{n}', running) : T('restartConfirm'))) return;
+  const t0 = Date.now();
+  const lines = [];
+  const log = (msg) => { lines.push(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${msg}`); logEl.textContent = lines.join('\n'); logEl.hidden = false; logEl.scrollTop = logEl.scrollHeight; };
+  const setP = (n, cls) => { prog.hidden = false; prog.className = 'rs-prog' + (cls ? ' ' + cls : ''); bar.style.width = Math.max(0, Math.min(100, n)) + '%'; };
   btn.disabled = true;
+  $('restartReloadBtn').hidden = true;
   st.className = 'sx-note';
   st.textContent = T('restartWaiting');
+  setP(5);
+  log(T('restartLogSend'));
   let before = '';
   try { before = (await api('/api/system/restart', {})).instance || ''; }
   catch (e) {
-    btn.disabled = false; st.className = 'sx-note err';
+    btn.disabled = false; st.className = 'sx-note err'; setP(100, 'err');
     // 后端进程比这个功能旧（接口不存在）时给出明确说明，而不是笼统的「异常内容」
     st.textContent = e.message === T('apiUnexpectedResponse') ? T('restartUnsupported') : e.message;
+    log(st.textContent);
     return;
   }
+  log(T('restartLogAccepted').replace('{pid}', before.split(':')[0] || '?'));
+  setP(15);
   const deadline = Date.now() + 90000;
+  let down = false;
   while (Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 1500));
+    await new Promise((r) => setTimeout(r, 800));
+    // 等待期间进度条缓慢逼近当前阶段上限，避免看起来卡住
+    const cap = down ? 90 : 45;
+    setP(Math.min(cap, parseFloat(bar.style.width) + (cap - parseFloat(bar.style.width)) * 0.12));
+    let inst = '';
     try {
-      const r = await fetch('/api/auth/status', { cache: 'no-store' });
+      const r = await fetch('/api/auth/status', { cache: 'no-store', signal: AbortSignal.timeout(3000) });
       const j = await r.json();
-      const inst = j && j.data && j.data.instance;
-      if (inst && inst !== before) {
-        st.className = 'sx-note ok';
-        st.textContent = T('restartDone').replace('{pid}', inst.split(':')[0]);
-        btn.disabled = false;
-        return;
-      }
-    } catch { /* 服务重启中 */ }
+      inst = (j && j.data && j.data.instance) || '';
+    } catch { inst = ''; }
+    if (!inst && !down) { down = true; setP(50); log(T('restartLogDown')); continue; }
+    if (inst && inst !== before) {
+      if (!down) log(T('restartLogDown'));
+      setP(100, 'ok');
+      const pid = inst.split(':')[0];
+      log(T('restartLogUp').replace('{pid}', pid));
+      try {
+        const server = (await api('/api/system/restart-log')).log || '';
+        if (server.trim()) log(T('restartLogServer') + '\n' + server.trim());
+      } catch {}
+      st.className = 'sx-note ok';
+      st.textContent = T('restartDone').replace('{pid}', pid).replace('{s}', ((Date.now() - t0) / 1000).toFixed(1));
+      $('restartReloadBtn').hidden = false;
+      btn.disabled = false;
+      return;
+    }
   }
+  setP(100, 'err');
   st.className = 'sx-note err';
   st.textContent = T('restartTimeout');
+  log(T('restartTimeout'));
   btn.disabled = false;
 }
