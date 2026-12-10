@@ -8589,16 +8589,6 @@ const SETTINGS_PANES = [
     save: saveNetworkPane,
   },
   {
-    id: 'restart',
-    icon: '🔄',
-    adminOnly: true,
-    title: () => T('paneRestart'),
-    desc: () => T('paneRestartDesc'),
-    summary: () => T('paneRestartDesc'),
-    fill: fillRestartPane,
-    save: null,
-  },
-  {
     id: 'account',
     icon: '👤',
     visible: () => !!(AccountUi.me && AccountUi.me.user),
@@ -8656,6 +8646,16 @@ const SETTINGS_PANES = [
     },
     fill: fillUpdatePane,
     save: null, // 拉取更新是即时动作（点按钮触发），不走统一保存
+  },
+  {
+    id: 'restart',
+    icon: '🔄',
+    adminOnly: true,
+    title: () => T('paneRestart'),
+    desc: () => T('paneRestartDesc'),
+    summary: () => T('paneRestartDesc'),
+    fill: fillRestartPane,
+    save: null,
   },
 ];
 function paneById(id) {
