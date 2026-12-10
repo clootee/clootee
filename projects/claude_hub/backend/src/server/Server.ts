@@ -61,6 +61,8 @@ const SERVER_STARTED_AT = Date.now();
 export class Server {
   // 慢请求阈值（毫秒）：超过就在日志里留一条 WARN
   private static readonly SLOW_REQUEST_MS = 500;
+  private static readonly MANAGED_BLOCKED = ['/auth/setup', '/auth/quickstart', '/auth/legacy/disable', '/auth/change', '/auth/reset', '/auth/disable', '/update/apply', '/system/restart'];
+  private static readonly MANAGED_SETTING_KEYS = ['allowLan', 'runAsUserEnabled', 'runAsUserName'];
   private static _compactJobs = new Map<string, { state: 'running' | 'done' | 'error'; error: string; result: unknown; at: number }>();
 
   static start(): void {
@@ -71,12 +73,26 @@ export class Server {
     app.use(express.json({ limit: '4mb' }));
     FrontendAssets.mount(app);
 
+    // 多账号体系下的普通用户实例（CLOOTEE_UPSTREAM_ONLY=1）：访问控制、局域网、软件更新、
+    // 以系统用户运行等「整台机器级」的设置只归管理员，用户实例一律拒绝（前端隐藏只是体验，这里才是闸门）
+    app.use('/api', (req: Request, res: Response, next) => {
+      if (!UpstreamAuth.only()) { next(); return; }
+      if (Server.MANAGED_BLOCKED.some((p) => req.path === p || req.path.startsWith(p + '/'))) {
+        res.status(403).json({ success: false, error: 'managed_by_admin' });
+        return;
+      }
+      if (req.path === '/settings' && req.method === 'POST' && req.body && typeof req.body === 'object') {
+        for (const k of Server.MANAGED_SETTING_KEYS) delete (req.body as Record<string, unknown>)[k];
+      }
+      next();
+    });
+
     // Optional security password is independent of provider accounts.
     app.get('/api/auth/status', (req, res) =>
       this._wrap(res, 'auth.status', () => ({ needsSetup: false,
         passwordEnabled: AuthManager.passwordEnabled() && !UpstreamAuth.verify(req), legacyCredentials: AuthManager.legacyCredentials(),
         localAccess: this._isLocalRequest(req) || UpstreamAuth.verify(req), recoveryCommand: this._recoveryCommand(),
-        version: PackageInfo.version(), instance: `${process.pid}:${SERVER_STARTED_AT}` })),
+        version: PackageInfo.version(), instance: `${process.pid}:${SERVER_STARTED_AT}`, managed: UpstreamAuth.only() })),
     );
     app.post('/api/auth/setup', (req, res) =>
       this._wrap(res, 'auth.setup', () => {
@@ -196,7 +212,7 @@ export class Server {
     // ── 全局设置（默认引擎 / 局域网访问 / 优先内置引擎）──
     app.get('/api/subscription/usage', (_req, res) => this._wrapAsync(res, 'subscription.usage', () => SubscriptionUsage.get()));
     app.get('/api/system/health', (_req, res) => this._wrapAsync(res, 'system.health', () => ServerHealth.get()));
-    app.get('/api/settings', (_req, res) => this._ok(res, Settings.get()));
+    app.get('/api/settings', (_req, res) => this._ok(res, { ...Settings.get(), managed: UpstreamAuth.only() }));
     app.post('/api/settings', (req, res) =>
       this._wrapAsync(res, 'settings.set', async () => {
         const previous = Settings.get().allowLan;
@@ -374,6 +390,13 @@ export class Server {
     // （脚本逐行输出通过 WS 广播）。lang 用于挑更新说明的语言。
     app.get('/api/update/check', (req, res) =>
       this._wrapAsync(res, 'update.check', () => UpdateChecker.check(String(req.query.lang || ''))),
+    );
+    // 设置 → 重启服务：先回应再交给独立的重启进程，旧进程退出后由它（或 systemd/PM2/启动器）拉起新进程
+    app.post('/api/system/restart', (_req, res) =>
+      this._wrapAsync(res, 'system.restart', async () => {
+        await UpdateChecker.restartService((error) => Logger.error('Server', 'restart failed', { error }));
+        return { restarting: true, running: TaskQueue._runningCount(), instance: `${process.pid}:${SERVER_STARTED_AT}` };
+      }),
     );
     app.get('/api/update/status', (_req, res) => this._ok(res, UpdateChecker.status()));
     app.post('/api/update/apply', (req, res) =>

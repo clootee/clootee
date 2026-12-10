@@ -3706,3 +3706,12 @@ body.rabbit { --session-notice-fg: var(--text); --session-notice-action: var(--t
 #projectPromptDialog::backdrop { background: rgb(0 0 0 / 55%); }
 #projectPromptText { display: block; width: 100%; margin: 12px 0; max-height: 55vh; resize: vertical; }
 #projectPromptDialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 访问控制 · 账号列表 */
+.acct-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.acct-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--border, #2d3139); border-radius: 8px; }
+.acct-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.acct-info em { font-style: normal; font-size: 12px; color: var(--muted, #8b8f96); }
+.acct-ops { display: flex; gap: 6px; flex-wrap: wrap; }
+.acct-more { display: inline-block; margin-top: 10px; }
+.sx-tag.warn { color: var(--orange, #d29922); }

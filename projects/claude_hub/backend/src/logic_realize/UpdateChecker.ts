@@ -291,13 +291,18 @@ export class UpdateChecker extends UpdateCheckerStruct {
   }
 
   // A platform-independent Node supervisor builds before stopping this server.
-  protected static _triggerRestart(onFailure: (error: string) => void): Promise<void> {
+  // 设置里的「重启服务」：不拉代码、不编译，停掉当前进程并由同一套监督逻辑拉起新进程
+  static restartService(onFailure: (error: string) => void): Promise<void> {
+    return this._triggerRestart(onFailure, ['--restart-only']);
+  }
+
+  protected static _triggerRestart(onFailure: (error: string) => void, extraArgs: string[] = []): Promise<void> {
     const script = path.resolve(Paths.PROJECT_ROOT, '../../scripts/restart-update.js');
     fs.mkdirSync(Paths.LOGS_DIR, { recursive: true });
     const log = fs.openSync(path.join(Paths.LOGS_DIR, 'update-restart.log'), 'a');
     fs.writeSync(log, `\n[${new Date().toISOString()}] Launching restart for server ${process.pid}: ${script}\n`);
     Logger.info('UpdateChecker', 'trigger restart', { script });
-    const child = spawn(process.execPath, [script, String(process.env.PORT || 8970)], {
+    const child = spawn(process.execPath, [script, String(process.env.PORT || 8970), ...extraArgs], {
       cwd: Paths.PROJECT_ROOT, detached: true, stdio: ['ignore', log, log, 'ipc'], windowsHide: true,
     });
     fs.closeSync(log);

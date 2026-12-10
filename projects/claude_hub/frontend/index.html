@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="vendor/cm/codemirror.min.css" />
   <link rel="stylesheet" href="vendor/cm/theme/material-darker.min.css" />
   <link rel="stylesheet" href="dog.css?v=20261110d" />
-  <link rel="stylesheet" href="styles.css?v=20261130mobile1" />
+  <link rel="stylesheet" href="styles.css?v=20261210access" />
   <style>
     #startupStatus { position: fixed; inset: 0; z-index: 99999; display: grid; place-content: center; gap: 12px; text-align: center; background: var(--bg, #f8fafc); color: var(--text, #0f172a); font: 16px system-ui; }
     #startupTime { font-size: .875em; font-variant-numeric: tabular-nums; }
@@ -644,7 +644,6 @@
           <section id="multiEngineSettings" aria-label="Multiple engines"></section>
         </div>
 
-        <!-- ═══ 板块：访问与网络 ═══ -->
         <div class="sx-pane" id="pane-cost" hidden>
           <label class="sx-lbl" for="costMode" id="costModeLabel"></label>
           <select class="sx-input" id="costMode"><option value="auto"></option><option value="manual"></option><option value="off"></option></select>
@@ -732,8 +731,13 @@
             <div class="sx-note" id="lanPwResetStatus"></div>
           </div>
           </div>
-          <!-- 修改访问密码（与局域网访问同属「谁能进来」，归到本板块） -->
-          <div class="sx-sec">安全密码（可选）</div>
+        </div>
+
+        <!-- ═══ 板块：访问控制（账号系统 + 安全密码；只有管理员能看到）═══ -->
+        <div class="sx-pane" id="pane-access" hidden>
+          <div class="sx-sec" id="acctSecTitle">账号系统</div>
+          <div id="acctSystemBox"></div>
+          <div class="sx-sec" id="pwSecTitle">安全密码（可选）</div>
           <div class="sx-note" id="securityPasswordStatus"></div>
           <button type="button" class="sx-btn" id="legacySecurityReset" hidden></button>
           <div class="sx-row">
@@ -744,6 +748,18 @@
             <button class="sx-btn sx-btn-auto" id="pwDisableBtn" hidden>关闭安全密码</button>
           </div>
           <div class="sx-note" id="pwStatus"></div>
+        </div>
+
+        <!-- ═══ 板块：重启服务 ═══ -->
+        <div class="sx-pane" id="pane-restart" hidden>
+          <div class="sx-note" id="restartNote"></div>
+          <button type="button" class="sx-btn sx-btn-primary sx-btn-auto" id="restartBtn"></button>
+          <div class="sx-note" id="restartStatus"></div>
+        </div>
+
+        <!-- ═══ 板块：我的账号（账号系统开启后，已登录的账号在这里改密码/退出）═══ -->
+        <div class="sx-pane" id="pane-account" hidden>
+          <div id="myAccountBox"></div>
         </div>
 
         <!-- ═══ 板块：提示词与快捷标签 ═══ -->
@@ -1338,7 +1354,7 @@
     </div>
   </dialog>
 
-  <script src="trans.js?v=20261130prompt"></script>
+  <script src="trans.js?v=20261210access"></script>
   <script src="workspace.js?v=20261029sessionfix"></script>
   <script src="rootwizard.js?v=20261110permission"></script>
   <script src="health.js?v=20261104runtime"></script>
@@ -1361,6 +1377,6 @@
   <script src="session-limit.js?v=20261016c"></script>
   <script src="engine-recovery.js?v=20261126agy2"></script>
   <script src="multi-engine.js?v=20261130mobile1"></script>
-  <script src="app.js?v=20261210cloud"></script>
+  <script src="app.js?v=20261210access"></script>
 </body>
 </html>

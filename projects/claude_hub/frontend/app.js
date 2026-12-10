@@ -6488,6 +6488,7 @@ const UpdateApplyLog = {
 // 每次启动静默检测一次：不打断使用，有更新就在齿轮按钮上点一个红点，
 // 具体信息留给用户自己点进「软件更新」板块查看
 async function checkAppUpdateSilently() {
+  if (isManagedInstance()) return; // 普通用户实例不能更新软件（由管理员负责）
   try {
     State.updateInfo = await api(`/api/update/check?lang=${encodeURIComponent(LANG)}`);
   } catch {
@@ -8360,6 +8361,7 @@ async function startApp() {
   connectWs();
   Clootee.refresh();
   await loadSettings();
+  void AccountUi.loadMe();
   await loadRoots();
   checkAppUpdateSilently(); // 不 await：每次启动静默检测一次，有更新才在齿轮按钮上提示，不打断使用
 }
@@ -8402,6 +8404,7 @@ async function loadSettings() {
     if (s) {
       State.settings.multiEngine = s.multiEngine || { enabled: false, engines: [] };
       State.settings.allowLan = !!s.allowLan;
+      State.settings.managed = !!s.managed;
       State.settings.preferBundled = !!s.preferBundled;
       State.settings.outEndReady = !!s.outEndReady;
       State.settings.lanUrls = Array.isArray(s.lanUrls) ? s.lanUrls : [];
@@ -8566,13 +8569,44 @@ const SETTINGS_PANES = [
     save: saveEnginePane,
   },
   {
+    id: 'access',
+    icon: '🔐',
+    adminOnly: true,
+    title: () => T('paneAccess'),
+    desc: () => T('paneAccessDesc'),
+    summary: () => AccountUi.summary(),
+    fill: fillAccessPane,
+    save: saveAccessPane,
+  },
+  {
     id: 'network',
-    icon: '🌐',
+    icon: '📱',
+    adminOnly: true,
     title: () => T('paneNetwork'),
     desc: () => T('paneNetworkDesc'),
     summary: () => (State.settings.allowLan ? T('paneNetworkOn') : T('paneNetworkOff')),
     fill: fillNetworkPane,
     save: saveNetworkPane,
+  },
+  {
+    id: 'restart',
+    icon: '🔄',
+    adminOnly: true,
+    title: () => T('paneRestart'),
+    desc: () => T('paneRestartDesc'),
+    summary: () => T('paneRestartDesc'),
+    fill: fillRestartPane,
+    save: null,
+  },
+  {
+    id: 'account',
+    icon: '👤',
+    visible: () => !!(AccountUi.me && AccountUi.me.user),
+    title: () => T('paneAccount'),
+    desc: () => T('paneAccountDesc'),
+    summary: () => (AccountUi.me && AccountUi.me.user ? AccountUi.me.user.email : ''),
+    fill: () => AccountUi.renderMine(),
+    save: null,
   },
   {
     id: 'prompt',
@@ -8612,6 +8646,7 @@ const SETTINGS_PANES = [
   {
     id: 'appupdate',
     icon: '⬆️',
+    adminOnly: true,
     title: () => T('paneUpdate'),
     desc: () => T('paneUpdateDesc'),
     summary: () => {
@@ -8625,6 +8660,15 @@ const SETTINGS_PANES = [
 ];
 function paneById(id) {
   return SETTINGS_PANES.find((p) => p.id === id) || null;
+}
+// 多账号体系下的普通用户实例：整台机器级的设置（访问控制、局域网、软件更新、以系统用户运行）只归管理员。
+// 后端对应接口同样会拒绝（Server.MANAGED_BLOCKED），这里只是不给看。
+function isManagedInstance() {
+  return !!(SecurityState.managed || State.settings.managed);
+}
+function paneVisible(p) {
+  if (p.adminOnly && isManagedInstance()) return false;
+  return p.visible ? p.visible() : true;
 }
 
 // 同时运行中的任务数量：后端默认 10，允许 1–20；改完立即生效，不用重启
@@ -8861,7 +8905,7 @@ function closeSettings() {
 function renderSettingsNav() {
   const box = $('settingsNav');
   box.innerHTML = '';
-  for (const p of SETTINGS_PANES) {
+  for (const p of SETTINGS_PANES.filter(paneVisible)) {
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'sx-navi';
@@ -8921,19 +8965,19 @@ function renderPaneStatus() {
     return;
   }
   if (CurrentPane === 'engine' && (Object.values(EngineDirty).some(Boolean) || PromptCacheUi.dirty)) return show(T('engDirty'), 'warn');
-  if (CurrentPane === 'network' && (hasSecurityPasswordDraft() || hasSecurityResetDraft())) return show(T('engDirty'), 'warn');
+  if (CurrentPane === 'access' && (hasSecurityPasswordDraft() || hasSecurityResetDraft())) return show(T('engDirty'), 'warn');
   show('', '');
 }
 
 function openSettingsPane(id) {
   const p = paneById(id);
-  if (!p) return;
+  if (!p || !paneVisible(p)) return;
   CurrentPane = id;
   PaneLeaveBlocked = false;
   for (const q of SETTINGS_PANES) $(`pane-${q.id}`).hidden = q.id !== id;
   $('settingsPaneTitle').textContent = `${p.icon} ${p.title()}`;
   $('settingsPaneSave').textContent = T('save');
-  $('settingsPaneSave').hidden = id === 'network';
+  $('settingsPaneSave').hidden = ['network', 'access', 'account', 'restart'].includes(id);
   $('settingsPaneOverlay').hidden = false;
   $('settingsPaneOverlay').querySelector('.sx-body').scrollTop = 0;
   setPaneNotice(null); // 进入板块先清掉上一个板块残留的「已保存」
@@ -9157,15 +9201,25 @@ function hasSecurityResetDraft() {
 function fillNetworkPane() {
   $('allowLanChk').checked = !!State.settings.allowLan;
   renderLanGuide();
+}
+async function saveNetworkPane() {
+  if (LanSavePending) await LanSavePending;
+  if (hasSecurityResetDraft()) {
+    setPaneNotice('securityUsePasswordButton', null, 'warn', 0);
+    return false;
+  }
+  return true;
+}
+function fillAccessPane() {
+  AccountUi.renderAdmin();
   void refreshSecurityState().catch(error => { $('pwStatus').textContent = error.message; });
   $('pwConfirm').value = '';
   $('pwStatus').textContent = '';
   $('pwOld').value = '';
   $('pwNew').value = '';
 }
-async function saveNetworkPane() {
-  if (LanSavePending) await LanSavePending;
-  if (hasSecurityPasswordDraft() || hasSecurityResetDraft()) {
+async function saveAccessPane() {
+  if (hasSecurityPasswordDraft()) {
     setPaneNotice('securityUsePasswordButton', null, 'warn', 0);
     return false;
   }
@@ -9380,7 +9434,7 @@ function fillRuntimePane() {
 // 折叠默认收起——大多数人（本来就是普通用户在跑）根本不需要碰这个开关。
 function renderRunAsUserBox() {
   const box = $('runAsUserBox');
-  if (State.settings.platform === 'win32') {
+  if (State.settings.platform === 'win32' || isManagedInstance()) {
     box.hidden = true;
     return;
   }
@@ -10594,3 +10648,236 @@ async function main() {
 
 }
 window.ClooteeBootReady = main();
+
+// ══ 访问控制：账号系统（clootee-cloud 多账号插件）══
+// 插件的接口都在 /api/cloud/ 下，由插件在 Clootee 鉴权之前处理：
+//   admin/*  只有管理员（主密码登录的主人或已确认的超管账号）能调，其他人 403；
+//   me/password/logout  当前登录账号自己的信息。
+// 没装插件时这些地址不存在（非 JSON / 404），界面显示「未安装」而不是报错。
+const AccountUi = {
+  me: null,       // /api/cloud/api/me 的结果；null=未装插件或未知
+  state: null,    // /api/cloud/api/admin/state 的结果（仅管理员）
+  installed: null,
+  L(zh, en) { return LANG === 'zh' ? zh : en; },
+  async call(path, body) {
+    const headers = { 'x-auth-token': TOKEN };
+    if (body) headers['Content-Type'] = 'application/json';
+    const res = await fetch('/api/cloud/api/' + path, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    const json = (res.headers.get('content-type') || '').includes('application/json') ? await res.json().catch(() => null) : null;
+    if (!json || res.status === 404) { const e = new Error('not_installed'); e.notInstalled = true; throw e; }
+    if (!res.ok) { const e = new Error(json.error || String(res.status)); e.status = res.status; throw e; }
+    return json;
+  },
+  async loadMe() {
+    try { this.me = await this.call('me'); this.installed = true; }
+    catch (e) { this.me = null; if (e.notInstalled) this.installed = false; }
+    renderSettingsNav();
+  },
+  summary() {
+    if (this.installed === false) return this.L('账号系统：未安装', 'Accounts: not installed');
+    const st = this.state;
+    if (st) return st.config.enabled
+      ? this.L(`账号系统已开启 · ${st.users.length} 个账号`, `Accounts on · ${st.users.length}`)
+      : this.L('账号系统未开启', 'Accounts off');
+    if (this.me) return this.me.enabled ? this.L('账号系统已开启', 'Accounts on') : this.L('账号系统未开启', 'Accounts off');
+    return T('paneAccessDesc');
+  },
+  note(box, text, cls) {
+    const n = document.createElement('div');
+    n.className = 'sx-note' + (cls ? ' ' + cls : '');
+    n.textContent = text;
+    box.appendChild(n);
+    return n;
+  },
+  async renderAdmin() {
+    const box = $('acctSystemBox');
+    box.innerHTML = '';
+    this.note(box, this.L('加载中…', 'Loading…'));
+    try {
+      this.state = await this.call('admin/state');
+      this.installed = true;
+    } catch (e) {
+      box.innerHTML = '';
+      if (e.notInstalled) {
+        this.installed = false;
+        this.note(box, this.L('还没有安装多账号插件 clootee-cloud。安装后可以在这里开启账号系统：每个人用自己的账号登录，各自拥有独立、互相隔离的工作台。',
+          'The multi-account plugin clootee-cloud is not installed. Once installed you can turn on accounts here: everyone signs in with their own account and gets an isolated workspace.'));
+        const pre = document.createElement('pre');
+        pre.className = 'sx-note sx-pre';
+        pre.textContent = 'git clone https://github.com/lingxiao10/clootee-cloud.git\nnode clootee-cloud/bin/cli.js enable <Clootee 安装目录>\n# ' + this.L('然后重启 Clootee', 'then restart Clootee');
+        box.appendChild(pre);
+      } else {
+        this.note(box, e.status === 403 ? this.L('只有管理员可以管理账号系统。', 'Only administrators can manage accounts.') : e.message, 'err');
+      }
+      return;
+    }
+    this.drawAdmin(box);
+  },
+  drawAdmin(box) {
+    const L = this.L.bind(this);
+    const st = this.state, c = st.config;
+    box.innerHTML = '';
+    // 总开关
+    const chk = document.createElement('label');
+    chk.className = 'sx-chk';
+    chk.innerHTML = `<input type="checkbox" id="acctEnabled"${c.enabled ? ' checked' : ''} /><span class="sx-chk-txt"><b>${escapeHtml(L('开启账号系统', 'Enable accounts'))}</b><em>${escapeHtml(L(
+      '开启后，访问本站要先登录账号：管理员进入完整工作台，普通用户各自进入独立隔离的工作台（文件、会话、AI 账号互不相通），且不能修改访问控制、局域网、软件更新等整机设置。关闭＝与原来完全一样，用户数据保留。',
+      'When on, visitors must sign in: administrators get the full workspace, regular users each get an isolated workspace and cannot change machine-wide settings. Off = exactly as before; user data is kept.'))}</em></span>`;
+    box.appendChild(chk);
+    const status = this.note(box, '');
+    // 管理员邮箱 + 注册方式
+    const lbl1 = document.createElement('label'); lbl1.className = 'sx-lbl'; lbl1.textContent = L('管理员邮箱（逗号分隔，至少一个）', 'Administrator emails (comma separated)');
+    const admins = document.createElement('input'); admins.className = 'sx-input'; admins.id = 'acctAdmins'; admins.spellcheck = false;
+    admins.value = (c.adminEmails || []).join(', '); admins.placeholder = 'admin@example.com';
+    const lbl2 = document.createElement('label'); lbl2.className = 'sx-lbl'; lbl2.textContent = L('新用户注册', 'Sign-ups');
+    const reg = document.createElement('select'); reg.className = 'sx-input'; reg.id = 'acctReg';
+    for (const [v, zh, en] of [['approval', '需管理员审核（推荐）', 'Require approval (recommended)'], ['open', '开放注册，注册即可用', 'Open'], ['closed', '关闭注册', 'Closed']]) {
+      const o = document.createElement('option'); o.value = v; o.textContent = L(zh, en); reg.appendChild(o);
+    }
+    reg.value = c.registration || 'approval';
+    const save = document.createElement('button'); save.type = 'button'; save.className = 'sx-btn sx-btn-auto'; save.textContent = L('保存', 'Save');
+    box.append(lbl1, admins, lbl2, reg, save);
+    this.note(box, L('管理员邮箱注册账号时，若这个浏览器已用安全密码登录，会直接成为管理员；否则需要在下方列表里点「确认管理员」。',
+      'An admin email registered from this already-unlocked browser becomes admin immediately; otherwise confirm it in the list below.'));
+    const emails = () => admins.value.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+    const saveCfg = async (patch, okText) => {
+      status.className = 'sx-note'; status.textContent = L('保存中…', 'Saving…');
+      try { await this.call('admin/config', patch); await this.reload(box); setPaneNotice('acctSaved', { msg: okText || L('已保存', 'Saved') }, 'ok', 3000); }
+      catch (e) { status.className = 'sx-note err'; status.textContent = e.message; }
+    };
+    save.addEventListener('click', () => saveCfg({ adminEmails: emails(), registration: reg.value }));
+    $('acctEnabled').addEventListener('change', async (ev) => {
+      const on = ev.target.checked;
+      if (on) {
+        const list = emails();
+        if (!list.length) { ev.target.checked = false; status.className = 'sx-note err'; status.textContent = L('请先填写至少一个管理员邮箱。', 'Enter at least one administrator email first.'); admins.focus(); return; }
+        if (!confirm(L('开启账号系统后，未登录的访客会被引导到账号登录页。本浏览器会保留主人身份，可继续直接使用。确定开启？',
+          'Visitors will be sent to the sign-in page. This browser keeps owner access. Turn on?'))) { ev.target.checked = false; return; }
+        // 让当前浏览器带上「主人」标记，开启后打开首页不会被引到登录页
+        try { await fetch('/api/cloud/owner', { headers: { 'x-auth-token': TOKEN }, redirect: 'manual', credentials: 'same-origin' }); } catch {}
+        await saveCfg({ enabled: true, adminEmails: list, registration: reg.value }, L('账号系统已开启。', 'Accounts enabled.'));
+      } else {
+        if (!confirm(L('关闭后所有普通用户的工作台都会停止（数据保留），访问方式恢复为原来的安全密码。确定关闭？',
+          'All user workspaces will stop (data kept) and access falls back to the security password. Turn off?'))) { ev.target.checked = true; return; }
+        await saveCfg({ enabled: false }, L('账号系统已关闭。', 'Accounts disabled.'));
+      }
+    });
+    // 账号列表
+    const sec = document.createElement('div'); sec.className = 'sx-sec'; sec.textContent = L(`账号（${st.users.length}）`, `Accounts (${st.users.length})`);
+    box.appendChild(sec);
+    if (!st.users.length) this.note(box, L('还没有人注册。开启后，访客在登录页即可注册。', 'No accounts yet.'));
+    const list = document.createElement('div'); list.className = 'acct-list';
+    const STATUS = { active: L('正常', 'Active'), pending: L('待审核', 'Pending'), disabled: L('已停用', 'Disabled') };
+    for (const u of st.users) {
+      const row = document.createElement('div'); row.className = 'acct-row';
+      const info = document.createElement('div'); info.className = 'acct-info';
+      info.innerHTML = `<b>${escapeHtml(u.email)}</b> ${u.admin ? `<span class="sx-tag">${escapeHtml(L('管理员', 'Admin'))}</span>` : ''}${u.adminPending ? ` <span class="sx-tag warn">${escapeHtml(L('待确认管理员', 'Admin pending'))}</span>` : ''}`
+        + `<em>${escapeHtml(STATUS[u.status] || u.status)}${u.lastLogin ? ' · ' + escapeHtml(L('最近登录 ', 'last login ') + new Date(u.lastLogin).toLocaleString()) : ''}</em>`;
+      const ops = document.createElement('div'); ops.className = 'acct-ops';
+      const btn = (op, text, danger, ask) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'sx-btn sx-btn-auto' + (danger ? ' danger' : ''); b.textContent = text;
+        b.addEventListener('click', async () => {
+          if (ask && !confirm(ask)) return;
+          b.disabled = true;
+          try { await this.call('admin/user', { id: u.id, op }); await this.reload(box); }
+          catch (e) { b.disabled = false; alert(e.message); }
+        });
+        ops.appendChild(b);
+      };
+      if (u.status === 'pending') btn('approve', L('通过', 'Approve'));
+      if (u.adminPending) btn('verifyAdmin', L('确认管理员', 'Confirm admin'));
+      // 管理员账号不在这里停用/删除：先从管理员邮箱里移除，避免把最后一个管理员弄没
+      if (!u.admin && !u.adminPending) {
+        if (u.status === 'active') btn('disable', L('停用', 'Disable'), false, L(`停用 ${u.email}？他会立即被登出，工作台停止，数据保留。`, `Disable ${u.email}?`));
+        if (u.status === 'disabled') btn('enable', L('启用', 'Enable'));
+        btn('delete', L('删除', 'Delete'), true, L(`删除 ${u.email} 及其全部文件？不可恢复。`, `Delete ${u.email} and all files? This cannot be undone.`));
+      }
+      row.append(info, ops); list.appendChild(row);
+    }
+    box.appendChild(list);
+    const more = document.createElement('a'); more.href = '/api/cloud/admin'; more.target = '_blank'; more.rel = 'noopener'; more.className = 'sx-note acct-more';
+    more.textContent = L('完整管理台（资源配额、工作机、统一 MCP）↗', 'Full console (quotas, workers, shared MCP) ↗');
+    box.appendChild(more);
+  },
+  async reload(box) {
+    this.state = await this.call('admin/state');
+    this.drawAdmin(box);
+    renderSettingsNav();
+  },
+  renderMine() {
+    const L = this.L.bind(this);
+    const box = $('myAccountBox');
+    const u = this.me && this.me.user;
+    box.innerHTML = '';
+    if (!u) { this.note(box, L('当前没有登录账号。', 'Not signed in.')); return; }
+    const head = document.createElement('div'); head.className = 'acct-info';
+    head.innerHTML = `<b>${escapeHtml(u.email)}</b> <span class="sx-tag">${escapeHtml(u.admin ? L('管理员', 'Admin') : L('普通用户', 'User'))}</span>`;
+    box.appendChild(head);
+    if (!u.admin) this.note(box, L('你的工作台是独立隔离的：文件、会话、AI 账号只有你自己能看到。访问控制、局域网和软件更新由管理员统一管理。',
+      'Your workspace is isolated. Access control, LAN and software updates are managed by the administrator.'));
+    const sec = document.createElement('div'); sec.className = 'sx-sec'; sec.textContent = L('修改登录密码', 'Change password');
+    const row = document.createElement('div'); row.className = 'sx-row';
+    const mk = (ph) => { const i = document.createElement('input'); i.type = 'password'; i.className = 'sx-input sx-grow'; i.placeholder = ph; i.autocomplete = 'new-password'; return i; };
+    const oldI = mk(L('当前密码', 'Current password')), newI = mk(L('新密码（至少 8 位）', 'New password (8+)')), new2 = mk(L('再次输入新密码', 'Repeat new password'));
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'sx-btn sx-btn-auto'; go.textContent = L('修改', 'Change');
+    row.append(oldI, newI, new2, go);
+    const st = document.createElement('div'); st.className = 'sx-note';
+    go.addEventListener('click', async () => {
+      st.className = 'sx-note err';
+      if (newI.value.length < 8) { st.textContent = L('新密码至少 8 位', 'At least 8 characters'); return; }
+      if (newI.value !== new2.value) { st.textContent = L('两次输入的新密码不一致', 'Passwords do not match'); return; }
+      go.disabled = true;
+      try { await this.call('password', { old: oldI.value, password: newI.value }); st.className = 'sx-note ok'; st.textContent = L('密码已修改', 'Password changed'); oldI.value = newI.value = new2.value = ''; }
+      catch (e) { st.textContent = e.message; }
+      finally { go.disabled = false; }
+    });
+    const out = document.createElement('button'); out.type = 'button'; out.className = 'sx-btn sx-btn-auto'; out.textContent = L('退出登录', 'Sign out');
+    out.addEventListener('click', async () => {
+      if (!confirm(L('退出当前账号？', 'Sign out?'))) return;
+      try { await this.call('logout', {}); } catch {}
+      location.href = '/api/cloud/login';
+    });
+    box.append(sec, row, st, out);
+  },
+};
+
+// ══ 设置 → 重启服务 ══
+function fillRestartPane() {
+  $('restartNote').textContent = T('restartNote');
+  $('restartStatus').textContent = '';
+  $('restartStatus').className = 'sx-note';
+  const btn = $('restartBtn');
+  btn.textContent = T('restartBtn');
+  btn.disabled = false;
+  btn.onclick = restartService;
+}
+async function restartService() {
+  const btn = $('restartBtn'), st = $('restartStatus');
+  let running = 0;
+  try { running = Number((await api('/api/runtime/busy')).running) || 0; } catch {}
+  if (!confirm(running ? T('restartBusy').replace('{n}', running) : T('restartConfirm'))) return;
+  btn.disabled = true;
+  st.className = 'sx-note';
+  st.textContent = T('restartWaiting');
+  let before = '';
+  try { before = (await api('/api/system/restart', {})).instance || ''; }
+  catch (e) { btn.disabled = false; st.className = 'sx-note err'; st.textContent = e.message; return; }
+  const deadline = Date.now() + 90000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 1500));
+    try {
+      const r = await fetch('/api/auth/status', { cache: 'no-store' });
+      const j = await r.json();
+      const inst = j && j.data && j.data.instance;
+      if (inst && inst !== before) {
+        st.className = 'sx-note ok';
+        st.textContent = T('restartDone').replace('{pid}', inst.split(':')[0]);
+        btn.disabled = false;
+        return;
+      }
+    } catch { /* 服务重启中 */ }
+  }
+  st.className = 'sx-note err';
+  st.textContent = T('restartTimeout');
+  btn.disabled = false;
+}
