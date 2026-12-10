@@ -1,8 +1,8 @@
 {
   "name": "clootee",
-  "displayName": "Clootee",
+  "displayName": "Make Claude Codex / Codex Easy To Use",
   "description": "在 VS Code 中使用 Clootee 的 Claude Code 与 Codex 工作台。",
-  "version": "3.1.54",
+  "version": "3.1.56",
   "publisher": "clootee",
   "license": "Apache-2.0",
   "repository": "https://github.com/clootee/clootee",
