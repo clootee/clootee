@@ -2,7 +2,7 @@
   "name": "clootee",
   "displayName": "Clootee: Make Claude Code / Codex Easy To Use",
   "description": "Open-source visual workbench for Claude Code and Codex inside VS Code: one-click engine install, sign-in, multi-session task queues, full tool-call transparency. No Node, npm or terminal setup.",
-  "version": "3.1.56",
+  "version": "3.1.57",
   "publisher": "clootee",
   "license": "Apache-2.0",
   "repository": {
@@ -37,6 +37,29 @@
         "command": "clootee.browser",
         "title": "Clootee: 在浏览器中打开"
       }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "clootee",
+          "title": "Clootee",
+          "icon": "activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "clootee": [
+        {
+          "id": "clootee.home",
+          "name": "Clootee"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "clootee.home",
+        "contents": "Claude Code / Codex 可视化工作台\n[打开工作台](command:clootee.open)\n[在浏览器中打开](command:clootee.browser)\n[官网 clootee.com](https://clootee.com) · [GitHub 开源](https://github.com/clootee/clootee)"
+      }
     ]
   },
   "icon": "icon.png",
@@ -59,5 +82,8 @@
     "chat",
     "coding assistant",
     "open source"
+  ],
+  "activationEvents": [
+    "onView:clootee.home"
   ]
 }

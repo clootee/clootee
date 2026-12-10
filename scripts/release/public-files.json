@@ -113,7 +113,8 @@
     "scripts/release/vscode/package.json",
     "scripts/release/vscode/extension.cjs",
     "scripts/release/vscode/package.mjs",
-    "scripts/release/vscode/icon.png"
+    "scripts/release/vscode/icon.png",
+    "scripts/release/vscode/activity.svg"
   ],
   "trees": {
     "projects/claude_hub/backend/src/": [

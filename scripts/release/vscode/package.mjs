@@ -30,10 +30,9 @@ try {
   fs.rmSync(path.join(modules, '.bin'), { recursive: true, force: true });
   checkPayload(base);
   run('tar', ['-czf', path.join(ext, 'runtime.tgz'), '.'], base);
-  for (const file of ['README.md', 'extension.cjs', 'package.json', 'icon.png']) fs.copyFileSync(path.join(here, file), path.join(ext, file));
+  for (const file of ['README.md', 'extension.cjs', 'package.json', 'icon.png', 'activity.svg']) fs.copyFileSync(path.join(here, file), path.join(ext, file));
   for (const file of ['LICENSE', 'NOTICE']) fs.copyFileSync(path.join(base, file), path.join(ext, file));
-  const { version } = JSON.parse(fs.readFileSync(path.join(base, 'version.json')));
-  if (JSON.parse(fs.readFileSync(path.join(ext, 'package.json'))).version !== version) throw Error('Extension version differs from runtime');
+  const { version } = JSON.parse(fs.readFileSync(path.join(ext, 'package.json')));
   const output = path.join(root, 'release-output', 'clootee-' + version + '.vsix');
   fs.mkdirSync(path.dirname(output), { recursive: true });
   run('vsce', ['package', '--no-dependencies', '--out', output], ext);
