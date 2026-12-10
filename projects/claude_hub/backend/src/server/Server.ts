@@ -53,6 +53,8 @@ import { ConsoleAccount } from '../logic_realize/ConsoleAccount';
 import { RootLock } from '../logic_realize/RootLock';
 import { ApiCost } from '../logic_realize/ApiCost';
 import { FrontendAssets } from '../helper/FrontendAssets';
+import { PluginLoader } from '../helper/PluginLoader';
+import { UpstreamAuth } from '../helper/UpstreamAuth';
 
 const SERVER_STARTED_AT = Date.now();
 
@@ -64,8 +66,9 @@ export class Server {
   static start(): void {
     const app = express();
     app.use(express.json({ limit: '4mb' }));
-    FrontendAssets.mount(app);
     const server = http.createServer(app);
+    PluginLoader.load(app, server);
+    FrontendAssets.mount(app);
 
     // Optional security password is independent of provider accounts.
     app.get('/api/auth/status', (req, res) =>
@@ -1034,6 +1037,7 @@ export class Server {
   }
 
   private static _canAccess(req: Request, token: string | undefined): boolean {
+    if (UpstreamAuth.verify(req)) return true;
     if (!Settings.get().allowLan && !this._isLocalRequest(req)) return false;
     return AuthManager.passwordEnabled() ? AuthManager.verify(token) : this._isLocalRequest(req);
   }

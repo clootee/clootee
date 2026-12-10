@@ -1,7 +1,8 @@
 // 路径常量：集中管理 data 目录下各资源位置
 import * as path from 'path';
 
-const DATA_ROOT = path.resolve(__dirname, '../../data');
+// 可用 CLOOTEE_DATA_DIR 覆盖数据目录（多实例部署时每个实例一份）；未设置时与原来一致
+const DATA_ROOT = process.env.CLOOTEE_DATA_DIR ? path.resolve(process.env.CLOOTEE_DATA_DIR) : path.resolve(__dirname, '../../data');
 // 项目根目录（claude_hub 文件夹本身，即 restart.sh/restart.bat 所在处）；
 // 版本更新功能据此定位重启脚本，git 命令的 cwd 也用它（git 会自动向上找到 .git，不要求它正好是仓库顶层）
 const PROJECT_ROOT = path.resolve(__dirname, '../..');
