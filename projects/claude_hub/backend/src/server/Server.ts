@@ -56,6 +56,7 @@ import { ApiCost } from '../logic_realize/ApiCost';
 import { FrontendAssets } from '../helper/FrontendAssets';
 import { PluginLoader } from '../helper/PluginLoader';
 import { UpstreamAuth } from '../helper/UpstreamAuth';
+import { ManagedProjects } from '../helper/ManagedProjects';
 
 const SERVER_STARTED_AT = Date.now();
 
@@ -82,6 +83,19 @@ export class Server {
         res.status(403).json({ success: false, error: 'managed_by_admin' });
         return;
       }
+      // 项目目录固定在 <主目录>/projects：新建项目强制落在这里，浏览/登记/建目录不许越出
+      const P = ManagedProjects;
+      const deny = () => { res.status(403).json({ success: false, error: `项目只能放在 ${P.base()} 里，不能使用其他位置 / Projects must stay inside ${P.base()}`, code: 'managed_projects_dir' }); };
+      if (req.path === '/fs/default-project-dir') { res.json({ success: true, data: { path: P.ensureBase(), locked: true } }); return; }
+      if (req.path === '/root/create-project' && req.body) req.body.parentDir = P.ensureBase();
+      if (req.path === '/fs/list' || req.path === '/fs/search') {
+        const key = req.path === '/fs/list' ? 'path' : 'base';
+        const v = String(req.query[key] || '');
+        if (!v) req.query[key] = P.ensureBase();
+        else if (!P.inside(v)) { deny(); return; }
+      }
+      if (req.path === '/fs/mkdir' && !P.inside(String(req.body?.parent || ''))) { deny(); return; }
+      if ((req.path === '/root/add' || req.path === '/root/ensure') && !P.inside(String(req.body?.path || ''))) { deny(); return; }
       if (req.path === '/settings' && req.method === 'POST' && req.body && typeof req.body === 'object') {
         for (const k of Server.MANAGED_SETTING_KEYS) delete (req.body as Record<string, unknown>)[k];
       }

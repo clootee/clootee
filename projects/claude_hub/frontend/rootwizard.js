@@ -85,9 +85,13 @@ async function openNewProjectForm(onRootReady) {
   $('npClose').onclick = closeNewProject;
   // 预填平台推荐的默认父目录：优先后端（会检测 D 盘是否存在），失败则按平台回退
   $('npParent').value = fallbackProjectParent();
+  $('npParent').readOnly = false;
+  $('npBrowse').hidden = false;
   try {
     const d = await api('/api/fs/default-project-dir');
     if (d && d.path) $('npParent').value = d.path;
+    // 多账号的普通用户：项目目录由管理员固定在 ~/projects，不能修改
+    if (d && d.locked) { $('npParent').readOnly = true; $('npBrowse').hidden = true; }
   } catch {
     /* 后端新路由未生效时保留回退值 */
   }
