@@ -34,7 +34,8 @@ Claude Code 和 Codex 很强，但想发出第一条消息，通常要先装 Nod
 - **全程透明**：思考过程、每次工具调用的完整输入输出、耗时、token 用量都看得见
 - **文件管理器**：在每个工作区里浏览、编辑、搜索、收藏文件
 - **失败永不静默**：引擎崩溃、零输出、长时间无响应，都会给出原因和处理办法
-- **侧边栏入口**：左侧活动栏点 CLT 图标即可打开工作台，也可在独立浏览器标签中使用
+- **整个工作台就在侧边栏**：点左侧 CLT 图标，工作台以手机版布局直接嵌在侧边栏里，边写代码边对话；需要时一键展开大窗口或在浏览器中打开
+- **默认就是当前项目**：自动把 VS Code 打开的项目目录登记为工作目录并选中，多根工作区全部登记；也可在工作台里随时添加更多目录
 - **中英双语**：侧边栏可直接切换 中文 / English，默认跟随 VS Code 显示语言
 
 ## 快速开始
@@ -76,6 +77,8 @@ Claude Code and Codex are powerful, but getting started usually means installing
 - **File manager** — browse, edit, search and bookmark in each workspace
 - **Failures are never silent** — every crash, empty output or stall comes with a reason and a fix
 - **Activity bar entry** — click the CLT icon, or open in a separate browser tab
+- **The whole workbench lives in the sidebar** — click the CLT icon and the mobile-style workbench runs right next to your code; expand to a full tab or browser any time
+- **Your open project by default** — the folder(s) open in VS Code are registered and selected automatically; add more directories inside the workbench whenever you like
 - **Bilingual sidebar** — switch between English and 中文 right in the sidebar; defaults to your VS Code language
 
 **Get started:** click the **CLT** icon in the activity bar (or run *Clootee: 打开工作台*), pick an engine, install and sign in.

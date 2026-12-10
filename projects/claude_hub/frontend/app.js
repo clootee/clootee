@@ -50,7 +50,8 @@ let ServerDefaultEngine = '';
 // 前端逻辑：API 调用、WebSocket 实时更新、渲染。无业务逻辑下沉，仅渲染与转发
 const State = {
   roots: [],
-  rootId: sessionStorage.getItem('rootId') || '',
+  // VS Code 侧栏等嵌入方用 ?rootId= 指定默认目录，优先于本标签页记忆
+  rootId: new URLSearchParams(location.search).get('rootId') || sessionStorage.getItem('rootId') || '',
   sessions: [],
   sessionId: '',
   session: null,
