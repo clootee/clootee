@@ -1142,6 +1142,7 @@ const DICT = {
   restartBusy: { en: '{n} task(s) are running and will be interrupted. Restart anyway?', zh: '有 {n} 个任务正在运行，重启会中断它们。仍要重启吗？' },
   restartWaiting: { en: 'Restarting… waiting for the new service', zh: '正在重启，等待新服务启动…' },
   restartDone: { en: 'Restarted (new process {pid})', zh: '已重启完成（新进程 {pid}）' },
+  restartUnsupported: { en: 'The running service is older than this feature. Restart it once from the server (e.g. systemctl restart); the button works afterwards.', zh: '当前运行的服务版本早于此功能，需要先在服务器上手动重启一次（如 systemctl restart），之后这个按钮就能用了。' },
   restartTimeout: { en: 'The service has not come back within 90 s. Check the server logs.', zh: '90 秒内服务没有恢复，请检查服务器日志。' },
   paneAccount: { en: 'My account', zh: '我的账号' },
   paneAccountDesc: { en: 'Sign-in password and sign out', zh: '登录密码与退出登录' },

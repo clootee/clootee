@@ -10861,7 +10861,12 @@ async function restartService() {
   st.textContent = T('restartWaiting');
   let before = '';
   try { before = (await api('/api/system/restart', {})).instance || ''; }
-  catch (e) { btn.disabled = false; st.className = 'sx-note err'; st.textContent = e.message; return; }
+  catch (e) {
+    btn.disabled = false; st.className = 'sx-note err';
+    // 后端进程比这个功能旧（接口不存在）时给出明确说明，而不是笼统的「异常内容」
+    st.textContent = e.message === T('apiUnexpectedResponse') ? T('restartUnsupported') : e.message;
+    return;
+  }
   const deadline = Date.now() + 90000;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 1500));
