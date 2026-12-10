@@ -12,6 +12,11 @@ export class UpstreamAuth {
     return !!process.env.CLOOTEE_UPSTREAM_SECRET;
   }
 
+  // CLOOTEE_UPSTREAM_ONLY=1：只认网关签名，连本机回环请求也拒绝（多用户实例必须开，防止同机其他用户直连端口）
+  static only(): boolean {
+    return this.enabled() && process.env.CLOOTEE_UPSTREAM_ONLY === '1';
+  }
+
   static sign(secret: string, now = Date.now()): string {
     const ts = String(now);
     return `${ts}.${crypto.createHmac('sha256', secret).update(ts).digest('hex')}`;

@@ -65,15 +65,16 @@ export class Server {
 
   static start(): void {
     const app = express();
-    app.use(express.json({ limit: '4mb' }));
     const server = http.createServer(app);
-    PluginLoader.load(app, server);
+    // 插件最先挂载：可在请求体被解析前整体转发（如多用户网关）；未配置插件时为空操作
+    PluginLoader.load(app, server, { isOwner: (req) => this._canAccess(req as Request, (req.headers['x-auth-token'] as string) || undefined) });
+    app.use(express.json({ limit: '4mb' }));
     FrontendAssets.mount(app);
 
     // Optional security password is independent of provider accounts.
     app.get('/api/auth/status', (req, res) =>
       this._wrap(res, 'auth.status', () => ({ needsSetup: false,
-        passwordEnabled: AuthManager.passwordEnabled(), legacyCredentials: AuthManager.legacyCredentials(),
+        passwordEnabled: AuthManager.passwordEnabled() && !UpstreamAuth.verify(req), legacyCredentials: AuthManager.legacyCredentials(),
         localAccess: this._isLocalRequest(req), recoveryCommand: this._recoveryCommand(),
         version: PackageInfo.version(), instance: `${process.pid}:${SERVER_STARTED_AT}` })),
     );
@@ -123,6 +124,9 @@ export class Server {
       }
       next();
     });
+
+    // 运行中任务数：供多用户网关判断实例是否空闲，避免空闲回收打断正在执行的任务
+    app.get('/api/runtime/busy', (_req, res) => this._ok(res, { running: TaskQueue._runningCount() }));
 
     // ── 目录私有密码：请求里涉及的根目录 / 会话（id 形如 rootId:uuid）若已加锁且未携带解锁凭据 → 403。
     //    列表类接口不拦，改为在返回时把加锁目录的会话脱敏（前端显示「加密」）；锁管理接口自行校验密码 ──
@@ -1038,6 +1042,7 @@ export class Server {
 
   private static _canAccess(req: Request, token: string | undefined): boolean {
     if (UpstreamAuth.verify(req)) return true;
+    if (UpstreamAuth.only()) return false;
     if (!Settings.get().allowLan && !this._isLocalRequest(req)) return false;
     return AuthManager.passwordEnabled() ? AuthManager.verify(token) : this._isLocalRequest(req);
   }
