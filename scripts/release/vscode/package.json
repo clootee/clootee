@@ -1,20 +1,63 @@
 {
   "name": "clootee",
-  "displayName": "Make Claude Codex / Codex Easy To Use",
-  "description": "在 VS Code 中使用 Clootee 的 Claude Code 与 Codex 工作台。",
+  "displayName": "Clootee: Make Claude Code / Codex Easy To Use",
+  "description": "Open-source visual workbench for Claude Code and Codex inside VS Code: one-click engine install, sign-in, multi-session task queues, full tool-call transparency. No Node, npm or terminal setup.",
   "version": "3.1.56",
   "publisher": "clootee",
   "license": "Apache-2.0",
-  "repository": "https://github.com/clootee/clootee",
-  "engines": { "vscode": "^1.96.0" },
-  "categories": ["Other"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/clootee/clootee.git"
+  },
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Programming Languages",
+    "Other"
+  ],
   "main": "./extension.cjs",
-  "extensionKind": ["ui"],
-  "capabilities": { "untrustedWorkspaces": { "supported": false } },
+  "extensionKind": [
+    "ui"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
   "contributes": {
     "commands": [
-      { "command": "clootee.open", "title": "Clootee: 打开工作台" },
-      { "command": "clootee.browser", "title": "Clootee: 在浏览器中打开" }
+      {
+        "command": "clootee.open",
+        "title": "Clootee: 打开工作台"
+      },
+      {
+        "command": "clootee.browser",
+        "title": "Clootee: 在浏览器中打开"
+      }
     ]
-  }
+  },
+  "icon": "icon.png",
+  "homepage": "https://clootee.com",
+  "bugs": {
+    "url": "https://github.com/clootee/clootee/issues"
+  },
+  "galleryBanner": {
+    "color": "#1e1e1e",
+    "theme": "dark"
+  },
+  "keywords": [
+    "claude",
+    "claude code",
+    "codex",
+    "ai",
+    "agent",
+    "anthropic",
+    "openai",
+    "chat",
+    "coding assistant",
+    "open source"
+  ]
 }
