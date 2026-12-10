@@ -95,7 +95,7 @@ function build(opts) {
   } catch (error) {
     return { ok: false, error: `Frontend build failed: ${error.message}` };
   }
-  if (!force && isFresh()) return { ok: true, skipped: true, assets: 0 };
+  if (!force && isFresh()) { makeReadable(DIST); return { ok: true, skipped: true, assets: 0 }; }
 
   const tsc = tscEntry();
   if (!tsc) {
@@ -106,10 +106,24 @@ function build(opts) {
     return { ok: false, error: `tsc 编译失败 / tsc failed (exit ${r.status})` };
   }
   const assets = copyAssets();
+  makeReadable(DIST);
   if (!fs.existsSync(path.join(DIST, 'index.js'))) {
     return { ok: false, error: '编译完成但缺少 dist/index.js / dist/index.js missing after build' };
   }
   return { ok: true, skipped: false, assets };
+}
+
+// 编译产物只是代码、不含密钥：统一设为所有人可读。服务若以 umask 0077 运行，产物默认只有自己可读，
+// 多账号插件为每个用户建的独立系统账号就无法加载程序（实例一直启动失败）。
+function makeReadable(dir) {
+  if (process.platform === 'win32') return;
+  const walk = (p) => {
+    const st = fs.lstatSync(p);
+    if (st.isSymbolicLink()) return;
+    try { fs.chmodSync(p, st.isDirectory() ? 0o755 : 0o644); } catch { /* 不是自己的文件就跳过 */ }
+    if (st.isDirectory()) for (const n of fs.readdirSync(p)) walk(path.join(p, n));
+  };
+  walk(dir);
 }
 
 module.exports = { build, copyAssets, isFresh, newestSourceMtime, assetList, DIST, BACKEND };
