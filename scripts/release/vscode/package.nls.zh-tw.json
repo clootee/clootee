@@ -1,0 +1,7 @@
+{
+  "cmd.open": "Clootee: 打开工作台",
+  "cmd.browser": "Clootee: 在浏览器中打开",
+  "cmd.language": "Clootee: 切换语言",
+  "cfg.language": "Clootee 侧边栏与提示的语言。",
+  "cfg.auto": "跟随 VS Code 显示语言"
+}

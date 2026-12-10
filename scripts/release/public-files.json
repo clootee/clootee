@@ -114,7 +114,10 @@
     "scripts/release/vscode/extension.cjs",
     "scripts/release/vscode/package.mjs",
     "scripts/release/vscode/icon.png",
-    "scripts/release/vscode/activity.svg"
+    "scripts/release/vscode/activity.svg",
+    "scripts/release/vscode/package.nls.json",
+    "scripts/release/vscode/package.nls.zh-cn.json",
+    "scripts/release/vscode/package.nls.zh-tw.json"
   ],
   "trees": {
     "projects/claude_hub/backend/src/": [

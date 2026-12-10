@@ -1,0 +1,7 @@
+{
+  "cmd.open": "Clootee: Open Workbench",
+  "cmd.browser": "Clootee: Open in Browser",
+  "cmd.language": "Clootee: Switch Language",
+  "cfg.language": "Language of the Clootee sidebar and messages.",
+  "cfg.auto": "Follow VS Code display language"
+}

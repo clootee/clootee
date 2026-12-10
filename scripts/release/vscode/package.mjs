@@ -30,7 +30,7 @@ try {
   fs.rmSync(path.join(modules, '.bin'), { recursive: true, force: true });
   checkPayload(base);
   run('tar', ['-czf', path.join(ext, 'runtime.tgz'), '.'], base);
-  for (const file of ['README.md', 'extension.cjs', 'package.json', 'icon.png', 'activity.svg']) fs.copyFileSync(path.join(here, file), path.join(ext, file));
+  for (const file of ['README.md', 'extension.cjs', 'package.json', 'icon.png', 'activity.svg', 'package.nls.json', 'package.nls.zh-cn.json', 'package.nls.zh-tw.json']) fs.copyFileSync(path.join(here, file), path.join(ext, file));
   for (const file of ['LICENSE', 'NOTICE']) fs.copyFileSync(path.join(base, file), path.join(ext, file));
   const { version } = JSON.parse(fs.readFileSync(path.join(ext, 'package.json')));
   const output = path.join(root, 'release-output', 'clootee-' + version + '.vsix');
