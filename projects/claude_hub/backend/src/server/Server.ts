@@ -75,7 +75,7 @@ export class Server {
     app.get('/api/auth/status', (req, res) =>
       this._wrap(res, 'auth.status', () => ({ needsSetup: false,
         passwordEnabled: AuthManager.passwordEnabled() && !UpstreamAuth.verify(req), legacyCredentials: AuthManager.legacyCredentials(),
-        localAccess: this._isLocalRequest(req), recoveryCommand: this._recoveryCommand(),
+        localAccess: this._isLocalRequest(req) || UpstreamAuth.verify(req), recoveryCommand: this._recoveryCommand(),
         version: PackageInfo.version(), instance: `${process.pid}:${SERVER_STARTED_AT}` })),
     );
     app.post('/api/auth/setup', (req, res) =>
