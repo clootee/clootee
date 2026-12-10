@@ -2,7 +2,7 @@
   "name": "clootee",
   "displayName": "Clootee: Make Claude Code / Codex Easy To Use",
   "description": "Open-source visual workbench for Claude Code and Codex inside VS Code: one-click engine install, sign-in, multi-session task queues, full tool-call transparency. No Node, npm or terminal setup.",
-  "version": "3.1.57",
+  "version": "3.1.58",
   "publisher": "clootee",
   "license": "Apache-2.0",
   "repository": {

@@ -1,63 +1,83 @@
 # Clootee: Make Claude Code / Codex Easy To Use
 
-**An open-source visual workbench for Claude Code and Codex, right inside VS Code.**
+**开源的 Claude Code + Codex 可视化工作台，在 VS Code 里点一下就能用。**
+**Open-source visual workbench for Claude Code & Codex — one click inside VS Code.**
 
-Claude Code and Codex are powerful, but getting to your first message usually means installing Node, running `npm install -g`, fixing your PATH, living in a terminal, and signing in through it. Clootee removes all of that: open the command palette, run **Clootee: Open Workbench**, and a friendly UI installs whatever is missing — with a progress bar, not a blank screen.
-
-[Website](https://clootee.com) · [Source code (GitHub)](https://github.com/clootee/clootee) · [Report an issue](https://github.com/clootee/clootee/issues) · [中文说明](#中文说明)
-
----
-
-## Why Clootee
-
-- **Zero setup** — no Node, no npm, no terminal. The backend ships inside the extension; engines are installed from the UI on first use.
-- **Both engines, one interface** — Claude Code and Codex side by side. Pick a default engine per session.
-- **Sign-in made obvious** — guided authorization, plus a connectivity check *before* you hit "it just doesn't respond".
-- **Multi-session task queues** — queue tasks per session, run them in order, pause or interject anytime.
-- **Full transparency** — reasoning, every tool call with inputs and outputs, timings and token counts.
-- **Built-in file manager** — browse, edit, search and bookmark inside each workspace.
-- **Failures are never silent** — a crashed engine, empty output or long silence always surfaces with a reason and a fix.
-
-## Getting started
-
-1. Install the extension (Marketplace, or **Extensions → ⋯ → Install from VSIX…**).
-2. Open the command palette (`Ctrl/Cmd+Shift+P`) and run **Clootee: 打开工作台** (Open Workbench).
-3. Choose Claude Code or Codex, let Clootee install it, and finish sign-in in the workbench.
-
-Prefer a full browser tab? Run **Clootee: 在浏览器中打开** (Open in Browser).
-
-## Requirements & notes
-
-- VS Code **1.96+**, desktop (Windows, macOS, Linux). Runs as a local UI extension; not supported in untrusted workspaces.
-- On first launch the runtime unpacks into VS Code's user storage. The local service uses ports **18970** and **18972**, bound to `127.0.0.1` only.
-- Projects, session settings and installed engines persist across extension updates.
-- Closing the **Clootee 服务** terminal stops the service.
-- You need your own Anthropic / OpenAI account or API key for the engines.
-
-## Privacy & security
-
-Everything runs on your machine. API keys and sessions stay in local storage and are never uploaded by Clootee. Keep the service on `127.0.0.1` and never expose it to the internet.
-
-## Open source
-
-Clootee is **free and open source** under the [Apache License 2.0](https://github.com/clootee/clootee/blob/main/LICENSE). Contributions, issues and stars are welcome at [github.com/clootee/clootee](https://github.com/clootee/clootee).
-
-Clootee is an independent community project and is not affiliated with or endorsed by Anthropic or OpenAI. "Claude" and "Codex" are trademarks of their respective owners.
+[官网 clootee.com](https://clootee.com) · [GitHub 开源仓库](https://github.com/clootee/clootee) · [问题反馈](https://github.com/clootee/clootee/issues) · [English](#english)
 
 ---
 
-## 中文说明
+## 为什么用 Clootee
 
-**Clootee：让 Claude Code / Codex 变得好用 —— 开源的可视化工作台，直接在 VS Code 里用。**
+Claude Code 和 Codex 很强，但想发出第一条消息，通常要先装 Node、`npm install -g`、修 PATH、开终端、在终端里登录，还常常"发了没反应"。**Clootee 把这些全部变成界面上的一次点击。**
 
-不用装 Node、不用 npm、不用敲终端。打开命令面板运行 **Clootee: 打开工作台**，界面会带进度条自动安装缺少的引擎，并引导完成授权。
+| 原本你要…… | 在 Clootee 里 |
+|---|---|
+| 安装 Node.js、修 PATH | 自动下载便携版到独立目录，不污染系统 |
+| `npm install -g @anthropic-ai/claude-code` / Codex | 一键安装，实时进度条 |
+| 安装 Git | 一键安装（Windows 无需管理员） |
+| 在终端运行 `claude` 并登录 | **在界面里完成授权**，粘贴验证码即可 |
+| 猜"为什么没反应" | **网络检测**直接告诉你问题和解决办法 |
+| 自己找能用的模型 | 只列出**当前网络可达**的供应商 |
 
-- 零配置：后端随插件提供，引擎在首次使用时从界面安装
-- Claude Code 与 Codex 双引擎，同一界面切换
-- 多会话任务队列，可排队、暂停、插话
-- 推理过程、每次工具调用、耗时和 token 全部可见
-- 内置文件管理；出错不会静默，总会给出原因和解决办法
+## 集成了什么
 
-服务只监听本机 `127.0.0.1`（端口 18970 / 18972），密钥和会话只保存在本地。
+- **Claude Code 与 Codex 双引擎**：同一套界面并列使用，每个会话可选默认引擎
+- **国内模型一键切换**：网络不通时可改用 MiniMax / Kimi / 小米 MiMo，不必折腾代理
+- **便携运行时**：内置工作台与本地后端，Node、Git、引擎按需安装
+- **定时唤醒（MCP）**：Claude / Codex 可自行预约稍后继续的任务，到点自动投递到会话
+- **内置更新**：新版本在界面中提示
 
-本项目基于 [Apache 2.0](https://github.com/clootee/clootee/blob/main/LICENSE) **开源免费**，源码见 [GitHub](https://github.com/clootee/clootee)，欢迎提 Issue 和贡献。
+## 核心功能
+
+- **多会话任务队列**：每个会话排队下任务，按序执行，随时暂停或插话
+- **全程透明**：思考过程、每次工具调用的完整输入输出、耗时、token 用量都看得见
+- **文件管理器**：在每个工作区里浏览、编辑、搜索、收藏文件
+- **失败永不静默**：引擎崩溃、零输出、长时间无响应，都会给出原因和处理办法
+- **侧边栏入口**：左侧活动栏点 CLT 图标即可打开工作台，也可在独立浏览器标签中使用
+
+## 快速开始
+
+1. 安装本扩展（插件市场，或 扩展视图 → ⋯ → Install from VSIX…）
+2. 点击左侧 **CLT** 图标，或在命令面板运行 **Clootee: 打开工作台**
+3. 选择 Claude Code 或 Codex，按提示一键安装并完成授权，开始对话
+
+## 安全与隐私
+
+- 全部在你的电脑本地运行，服务只监听 `127.0.0.1`（端口 18970 / 18972）
+- API Key 与会话只保存在本地，Clootee 不会上传
+- 项目、会话配置和已安装的引擎跨扩展版本保留
+- 需要 VS Code 1.96+ 桌面版（Windows / macOS / Linux）；引擎使用你自己的 Anthropic / OpenAI 账号或 API Key
+
+## 开源
+
+Clootee **免费开源**，采用 [Apache License 2.0](https://github.com/clootee/clootee/blob/main/LICENSE)。源码在 [github.com/clootee/clootee](https://github.com/clootee/clootee)，欢迎 Star、提 Issue 和贡献代码。
+
+Clootee 是独立社区项目，与 Anthropic、OpenAI 无隶属关系；Claude、Codex 为其各自所有者的商标。
+
+---
+
+## English
+
+Claude Code and Codex are powerful, but getting started usually means installing Node, `npm install -g`, fixing PATH, living in a terminal and signing in there. **Clootee turns all of that into one click inside VS Code.**
+
+**What's integrated**
+- **Claude Code and Codex** side by side in one interface, with a per-session default engine
+- **One-click fallback to China-based models** (MiniMax / Kimi / Xiaomi MiMo) when your network can't reach the defaults
+- **Portable runtime** — workbench and local backend ship inside the extension; Node, Git and engines install on demand with a progress bar
+- **In-UI sign-in** and a **network check** that tells you what's wrong before "it just doesn't respond"
+- **Scheduled wakeups over MCP** — agents can schedule follow-up work that is delivered back to the session
+- **Built-in update notices**
+
+**Features**
+- **Multi-session task queues** — queue, pause and interject anytime
+- **Full transparency** — reasoning, every tool call with inputs/outputs, timings, token counts
+- **File manager** — browse, edit, search and bookmark in each workspace
+- **Failures are never silent** — every crash, empty output or stall comes with a reason and a fix
+- **Activity bar entry** — click the CLT icon, or open in a separate browser tab
+
+**Get started:** click the **CLT** icon in the activity bar (or run *Clootee: 打开工作台*), pick an engine, install and sign in.
+
+**Privacy:** runs locally on `127.0.0.1` (ports 18970/18972); keys and sessions never leave your machine. Requires VS Code 1.96+ desktop.
+
+**Open source:** free under [Apache 2.0](https://github.com/clootee/clootee/blob/main/LICENSE) — [github.com/clootee/clootee](https://github.com/clootee/clootee). Not affiliated with Anthropic or OpenAI.
