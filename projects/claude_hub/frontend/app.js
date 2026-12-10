@@ -8651,7 +8651,8 @@ const SETTINGS_PANES = [
     id: 'restart',
     icon: '🔄',
     adminOnly: true,
-    title: () => T('paneRestart'),
+    // 写明「重启的是 Clootee，不是这台电脑」，按平台换说法
+    title: () => T('paneRestart').replace('{what}', T({ win32: 'restartNotPc', darwin: 'restartNotMac' }[State.settings.platform] || 'restartNotHost')),
     desc: () => T('paneRestartDesc'),
     summary: () => T('paneRestartDesc'),
     fill: fillRestartPane,
