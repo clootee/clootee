@@ -4,10 +4,13 @@
 
 ### 🌐 Official website: [clootee.com](https://clootee.com)
 
+### 🧩 Prefer VS Code? [Install the Clootee VS Code extension](https://marketplace.visualstudio.com/items?itemName=clootee.clootee)
+
 ### One-click install for Claude Code & Codex — and easier to use
 
 **No Node. No npm. No terminal. Nothing to install first. Unzip, double-click, done.**
 
+[![VS Code Extension](https://img.shields.io/badge/VS%20Code-Extension-007ACC?logo=visualstudiocode&logoColor=white)](https://marketplace.visualstudio.com/items?itemName=clootee.clootee)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)]()
 [![Setup](https://img.shields.io/badge/setup-zero%20config-brightgreen.svg)]()

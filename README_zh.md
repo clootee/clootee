@@ -4,10 +4,13 @@
 
 ### 🌐 官方网站：[clootee.com](https://clootee.com)
 
+### 🧩 用 VS Code？[安装 Clootee 的 VS Code 插件版](https://marketplace.visualstudio.com/items?itemName=clootee.clootee)
+
 ### 一键安装 Claude Code 和 Codex，并且更易用
 
 **不用装 Node，不用 npm，不用开终端，什么前置都不用。解压、双击、就能用。**
 
+[![VS Code Extension](https://img.shields.io/badge/VS%20Code-Extension-007ACC?logo=visualstudiocode&logoColor=white)](https://marketplace.visualstudio.com/items?itemName=clootee.clootee)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)]()
 [![Setup](https://img.shields.io/badge/setup-zero%20config-brightgreen.svg)]()
