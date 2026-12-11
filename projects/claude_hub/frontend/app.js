@@ -3015,7 +3015,15 @@ function favoriteDraftRootPickerEl() {
 function pickNewFavoriteRoot() {
   const draft = State.session;
   if (!draft || !isFavoriteDraftId(draft.id)) return;
-  openAddRootGuide((rootId) => bindFavoriteDraftRoot(rootId));
+  openAddRootGuide(async (rootId) => {
+    const realId = await bindFavoriteDraftRoot(rootId);
+    // 跨目录视图里若正筛选着某个目录，新加（新建或选用已有）的目录弄好后，把目录筛选切到它，
+    // 否则新会话不在当前筛选里、列表上看不到。
+    if (!realId || !FavDir.rootId || FavDir.rootId === rootId) return;
+    setFavDir(rootId);
+    await loadSessions();
+    if (State.sessionId !== realId) selectSession(realId);
+  });
 }
 
 function setFavoriteRootBindingUi(controls, busy) {
