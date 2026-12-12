@@ -4824,12 +4824,67 @@ function attachAdd(rel, file, absolutePath) {
     type: (file && file.type) || '',
     isImg,
     url: isImg ? URL.createObjectURL(file) : '',
+    thumb: '',
   });
+  const item = Attach.items[Attach.items.length - 1];
+  if (isImg) makeAttachThumb(file).then((t) => { if (t) { item.thumb = t; draftSave(); } });
+}
+// 缩略图（小 JPEG dataURL）：刷新/页面被回收后 blob URL 失效，用它恢复附件预览
+function makeAttachThumb(file) {
+  return new Promise((resolve) => {
+    try {
+      const u = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const k = Math.min(1, 240 / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * k));
+          c.height = Math.max(1, Math.round(img.height * k));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', 0.7));
+        } catch (e) { resolve(''); }
+        URL.revokeObjectURL(u);
+      };
+      img.onerror = () => { URL.revokeObjectURL(u); resolve(''); };
+      img.src = u;
+    } catch (e) { resolve(''); }
+  });
+}
+// ── 输入草稿持久化：离开页面后浏览器回收标签页/重新加载（显示"工作台加载中"）时，恢复输入框文字和已上传附件 ──
+const DRAFT_LS_KEY = 'hubComposerDraft';
+let draftTimer = 0;
+function draftSave() {
+  clearTimeout(draftTimer);
+  draftTimer = 0;
+  try {
+    const ta = $('taskInput');
+    const text = ta ? ta.value : '';
+    const attach = Attach.items.map((a) => ({ rel: a.rel, absolutePath: a.absolutePath, name: a.name, size: a.size, type: a.type, isImg: a.isImg, thumb: a.thumb || '' }));
+    if (!text && !attach.length) localStorage.removeItem(DRAFT_LS_KEY);
+    else localStorage.setItem(DRAFT_LS_KEY, JSON.stringify({ text, attach, ts: Date.now() }));
+  } catch (e) { /* 配额不足等：忽略 */ }
+}
+function draftSaveSoon() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(draftSave, 300);
+}
+function draftRestore() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_LS_KEY) || 'null');
+    if (!d) return;
+    const ta = $('taskInput');
+    if (ta && !ta.value && d.text) ta.value = d.text;
+    if (!Attach.items.length && Array.isArray(d.attach)) {
+      for (const a of d.attach) if (a && a.rel) Attach.items.push({ ...a, id: ++Attach.seq, url: a.thumb || '' });
+    }
+    renderAttachBar();
+  } catch (e) {}
 }
 function attachRemove(id) {
   const i = Attach.items.findIndex((a) => a.id === id);
   if (i < 0) return;
-  if (Attach.items[i].url) URL.revokeObjectURL(Attach.items[i].url);
+  if (Attach.items[i].url && Attach.items[i].url.startsWith('blob:')) URL.revokeObjectURL(Attach.items[i].url);
   Attach.items.splice(i, 1);
   renderAttachBar();
 }
@@ -4850,6 +4905,7 @@ function fmtBytes(n) {
   return (i ? v.toFixed(1) : String(v)) + ' ' + u[i];
 }
 function renderAttachBar() {
+  draftSave();
   const bar = $('attachBar');
   if (!bar) return;
   bar.innerHTML = '';
@@ -6292,6 +6348,7 @@ async function addTask() {
   }
   if (ta.value.trim() !== text || files.join(' ') !== attachPaths().join(' ')) return;
   ta.value = '';
+  draftSave();
   const keepAttach = Attach.items.slice();
   Attach.items = [];
   renderAttachBar();
@@ -8299,6 +8356,7 @@ function bind() {
   });
   // 快捷前缀标签：初始渲染 + Ctrl+1..9 热键（按标签整体顺序；重复按同一个=取消）
   quickLoad();
+  draftRestore();
   renderQuick();
   document.addEventListener('keydown', (e) => {
     if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
@@ -8310,6 +8368,9 @@ function bind() {
     setQuick(flat[idx].group, flat[idx].label);
   });
   $('taskInput').addEventListener('input', updateSlashMenu);
+  $('taskInput').addEventListener('input', draftSaveSoon);
+  window.addEventListener('pagehide', draftSave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) draftSave(); });
   $('taskInput').addEventListener('blur', () => setTimeout(closeSlashMenu, 120));
   $('taskInput').addEventListener('keydown', (e) => {
     // 斜杠候选菜单打开时：上下选择、回车/Tab 选中、Esc 关闭
