@@ -98,3 +98,6 @@ desktop.ini
 # Course content lives in the private Clootee web service.
 /projects/claude_hub/frontend/learn*
 /projects/claude_hub/frontend/assist/
+
+# build backups
+dist-previous/
