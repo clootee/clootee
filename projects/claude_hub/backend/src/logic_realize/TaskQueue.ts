@@ -1,3 +1,5 @@
+import { PromptGuides } from '../helper/PromptGuides';
+import { Paths } from '../paths';
 // 任务队列调度（实现）：填充运行期状态（进程句柄/被杀集合）与持久化广播细节
 import { EngineRunner, LaunchResult, TaskQueueStruct } from '../logic_struct/TaskQueueStruct';
 import { RunCallbacks } from '../logic_struct/ClaudeRunnerStruct';
@@ -34,7 +36,7 @@ export class TaskQueue extends TaskQueueStruct {
     cb: RunCallbacks,
   ): LaunchResult {
     try {
-      return { handle: runner.execute(session, rootPath, prompt, cb) };
+      return { handle: runner.execute(session, rootPath, PromptGuides.append(prompt, Paths.DATA_ROOT), cb) };
     } catch (e: unknown) {
       const message = ErrorHandler.handle(e, `TaskQueue.launch(${session.engine})`);
       return {
