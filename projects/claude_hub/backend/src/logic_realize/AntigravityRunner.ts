@@ -44,7 +44,7 @@ export class AntigravityRunner {
         if (secret && detail) detail = detail.split(secret).join('[redacted]');
       }
       if (!ok && config.provider === 'official' && /unauthenticated|sign[ -]?in|log[ -]?in|authentication required|not authenticated|no credentials/i.test(detail || '')) {
-        detail = '请用运行 Clootee 的系统用户在终端运行 agy 并登录 Google。Run agy as the Clootee user and sign in with Google.\n' + detail;
+        detail = '请在设置 → AI 引擎 → Antigravity 中登录 Google。Sign in with Google under Settings → AI Engines → Antigravity.\n' + detail;
       }
       cb.onDone(ok, detail);
     };

@@ -10,7 +10,7 @@ import { Settings } from './Settings';
 type Discovery = Pick<EngineProviderConfig, 'provider' | 'apiKey' | 'baseUrl' | 'modelsUrl'>;
 // Node omits undefined environment entries when spawning a child. Keep the
 // account flow independent of API credentials inherited from the host.
-const accountEnv = { GEMINI_API_KEY: undefined, GOOGLE_API_KEY: undefined, GOOGLE_GEMINI_BASE_URL: undefined };
+export const accountEnv = { GEMINI_API_KEY: undefined, GOOGLE_API_KEY: undefined, GOOGLE_GEMINI_BASE_URL: undefined };
 
 export class AntigravityProfile {
   private static base(c: Discovery): string {

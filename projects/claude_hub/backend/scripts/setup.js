@@ -190,8 +190,8 @@ function checkNpm() {
 }
 
 // ── 3. 后端依赖 ────────────────────────────────────────────────────────────
-// 运行期只需要 express + ws；typescript 用于构建 dist；ts-node 仅作为构建失败时的兜底运行方式。
-const RUNTIME_DEPS = ['express', 'ws'];
+// 运行期使用 express、ws 和登录终端；typescript 用于构建 dist；ts-node 仅作为构建失败时的兜底运行方式。
+const RUNTIME_DEPS = ['express', 'ws', '@lydell/node-pty'];
 const BUILD_DEPS = ['typescript', '@types/node', '@types/express', '@types/ws'];
 
 function missingDeps(list) {

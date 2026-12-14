@@ -74,6 +74,51 @@ test('named engine infrastructure', async t => {
       }
       assert.throws(() => AntigravityProfile.launch({ ...account, provider: 'gemini' }), /API key/);
     });
+    await t.test('Google sign-in waits for the CLI prompt, limits input and isolates login sessions', async t => {
+      const { AntigravityLogin: login, googleAuthUrl } = load('logic_realize/AntigravityLogin');
+      const { AntigravityProfile } = load('logic_realize/AntigravityProfile');
+      const pty = require(path.join(base, '../node_modules/@lydell/node-pty'));
+      const writes = [];
+      let output, exited, killed = 0;
+      t.mock.method(load('helper/AntigravityBin').AntigravityBin, 'find', () => 'agy');
+      t.mock.method(pty, 'spawn', (file, args, opts) => {
+        assert.equal(file, 'agy');
+        assert.equal(opts.env.GEMINI_API_KEY, undefined);
+        return { onData(fn) { output = fn; }, onExit(fn) { exited = fn; },
+          write(value) { writes.push(value); }, kill() { killed++; } };
+      });
+      const probe = t.mock.method(AntigravityProfile, 'models', async () => { throw Error('Please sign in to view available models'); });
+      assert.equal((await login.status()).phase, 'signedOut');
+      const url = 'https://accounts.google.com/o/oauth2/auth?client_id=test&response_type=code&state=test&code_challenge=test&code_challenge_method=S256&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback';
+      assert.equal(googleAuthUrl(url.replace('google.com', 'google.com.example.org') + '\x07'), '');
+      assert.equal(googleAuthUrl(url.replace('antigravity.google', 'example.org') + '\x07'), '');
+      assert.equal(googleAuthUrl(url), '');
+      const { id } = login.start();
+      try {
+        assert.equal(login.start().phase, 'busy');
+        output('> 1. Use enterprise SSO');
+        assert.deepEqual(writes, []);
+        output('\r\n > 1. Continue with Goo');
+        output('gle\r\n\x1b]8;id=1;' + url.slice(0, 45));
+        output(url.slice(45) + '\x07Link\x1b]8;;\x07');
+        assert.equal(login.session(id).phase, 'starting');
+        output('Paste the authorization code below:');
+        assert.equal(login.session(id).url, url);
+        assert.equal(login.session('another').url, undefined);
+        assert.equal(login.submit(id, '/logout\rwhoami').phase, 'invalid');
+        assert.equal(login.submit('another', '4/abcdefghijklmnopqrst').phase, 'ended');
+        assert.deepEqual(writes, ['\r']);
+        assert.equal(login.submit(id, '4/abcdefghijklmnopqrst').phase, 'checking');
+        assert.equal(login.session(id).url, '');
+        assert.deepEqual(writes, ['\r', '4/abcdefghijklmnopqrst\r']);
+        login.cancel(id);
+        assert.equal(killed, 1);
+        exited();
+        assert.equal(login.session(id).phase, 'ended');
+        probe.mock.mockImplementation(async () => ({ models: [] }));
+        assert.equal((await login.status()).phase, 'signedIn');
+      } finally { login.cancel(id); }
+    });
     await t.test('Antigravity profiles isolate concurrent launches and native model discovery', async t => {
       const { AntigravityProfile } = load('logic_realize/AntigravityProfile');
       const { HttpJson } = load('helper/HttpJson');

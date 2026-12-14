@@ -35,6 +35,7 @@ import { BosUpload } from '../logic_realize/BosUpload';
 import { Settings } from '../logic_realize/Settings';
 import { CodexProfile } from '../logic_realize/CodexProfile';
 import { CodexLogin } from '../logic_realize/CodexLogin';
+import { AntigravityLogin } from '../logic_realize/AntigravityLogin';
 import { EngineConfig } from '../logic_realize/EngineConfig';
 import { EngineUpdater, EngineWriteDenied, EngineAuthDenied } from '../logic_realize/EngineUpdater';
 import { Toolchain } from '../logic_realize/Toolchain';
@@ -453,6 +454,22 @@ export class Server {
         models: await ModelManager.available(req.body.engine, !!req.body.verify),
       })),
     );
+
+    app.get('/api/antigravity/auth/status', (_req, res) =>
+      this._wrapAsync(res.set('Cache-Control', 'no-store'), 'agy.status', () => AntigravityLogin.status()));
+    app.post('/api/antigravity/auth/:action', (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      const id = req.body?.id;
+      this._wrap(res, 'agy.auth', () => {
+        switch (req.params.action) {
+          case 'login': return AntigravityLogin.start();
+          case 'session': return AntigravityLogin.session(id);
+          case 'code': return AntigravityLogin.submit(id, req.body?.code);
+          case 'cancel': return AntigravityLogin.cancel(id);
+          default: throw new Error('Unknown sign-in action');
+        }
+      });
+    });
 
     // ── Codex 账号登录（原版订阅 / API Key）──
     // 与 claude 同一套思路：起流程 → 拿到链接+短码 → 用户在浏览器里填码 → 自动完成（不需要粘任何东西回来）

@@ -28,6 +28,19 @@ const npm = args => process.platform === 'win32'
 npm(['ci', '--include=dev', '--no-audit', '--no-fund']);
 npm(['run', 'build']);
 npm(['prune', '--omit=dev', '--no-audit', '--no-fund']);
+// The universal Mac app runs a native Node runtime for each architecture.
+// npm normally installs only the current CPU's optional PTY binding.
+if (process.platform === 'darwin') {
+  const cpu = process.arch === 'arm64' ? 'x64' : 'arm64';
+  const other = fs.mkdtempSync(path.join(desktop, 'pty-'));
+  try {
+    for (const file of ['package.json', 'package-lock.json'])
+      fs.copyFileSync(path.join(backend, file), path.join(other, file));
+    execFileSync('npm', ['ci', '--cpu=' + cpu, '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: other, stdio: 'inherit' });
+    const binding = 'node_modules/@lydell/node-pty-darwin-' + cpu;
+    fs.cpSync(path.join(other, binding), path.join(backend, binding), { recursive: true });
+  } finally { fs.rmSync(other, { recursive: true, force: true }); }
+}
 // Desktop packages contain runtime assets, not repository notes or source tooling.
 fs.rmSync(path.join(backend, 'src'), { recursive: true, force: true });
 fs.rmSync(path.join(backend, 'tsconfig.json'), { force: true });

@@ -9174,10 +9174,6 @@ function applyEnginePaneText() {
     const u = providerUi(engine);
     $(`${engine}ProviderLbl`).textContent = T('engProviderLabel');
     // 服务商下拉的选项由 HTML 定义（顺序/值），这里只按 value 改文案
-    if (engine === 'antigravity') {
-      $('agyAccountSteps').textContent = T('agyAccountSteps');
-      $('agyAccountDocs').textContent = T('agyAccountDocs');
-    }
     for (const o of u.select.options) o.textContent = providerOptionText(engine, o.value);
     $(`${engine}BaseUrlLbl`).textContent = engine === 'antigravity' ? 'Gemini API Base URL' : T(engine === 'claude' ? 'engBaseUrlClaude' : 'engBaseUrlCodex');
     u.base.placeholder = engine === 'antigravity' ? 'https://example.com' : T(engine === 'claude' ? 'engBaseUrlPhClaude' : 'engBaseUrlPhCodex');
@@ -9727,6 +9723,8 @@ function accUi(engine) {
 function setAccOpen(engine, open) {
   const u = accUi(engine);
   u.body.hidden = !open;
+  if (engine === 'antigravity' && open && EngineLoaded.antigravity)
+    AgyAccount.show($('antigravityProviderSelect').value === 'official');
   u.arrow.textContent = open ? '▾' : '▸';
 }
 function toggleAcc(engine) {
@@ -10087,7 +10085,7 @@ async function onEffortSelect(engine) {
 function syncProviderVisibility(engine) {
   const u = providerUi(engine);
   const provider = u.select.value;
-  if (engine === 'antigravity') $('agyAccountGuide').hidden = provider !== 'official';
+  if (engine === 'antigravity') AgyAccount.show(provider === 'official');
   u.cfg.hidden = provider === 'official' || provider === 'clootee';
   if (provider === 'clootee') u.key.value = '';
   u.custom.hidden = provider !== 'custom';

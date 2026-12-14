@@ -648,3 +648,113 @@ function onCodexLoginEvent(e) {
   };
   paintCodexLogin();
 }
+
+// Only the browser that started sign-in owns the short-lived flow ID.
+const AgyAccount = {
+  generation: 0, timer: null, id: '', phase: '', url: '',
+  show(visible) {
+    const box = $('agyAccountBox');
+    box.hidden = !visible;
+    if (!visible) {
+      this.cancel(false);
+      box.replaceChildren();
+    } else if (!$('engAccAntigravityBody').hidden && !this.id) {
+      this.run('status');
+    }
+  },
+  cancel(refresh = true) {
+    ++this.generation;
+    clearTimeout(this.timer);
+    const id = this.id;
+    this.id = this.url = '';
+    if (id) api('/api/antigravity/auth/cancel', { id }).catch(() => {});
+    if (refresh) this.run('status');
+  },
+  async run(action, code) {
+    const turn = ++this.generation;
+    clearTimeout(this.timer);
+    if (action === 'status') this.paint('loading');
+    if (action === 'login') this.paint('starting');
+    if (action === 'code') this.paint('checking');
+    try {
+      const r = await api('/api/antigravity/auth/' + action, action === 'status' ? undefined : { id: this.id, code });
+      if (turn !== this.generation) {
+        if (action === 'login' && r.id) api('/api/antigravity/auth/cancel', { id: r.id }).catch(() => {});
+        return;
+      }
+      if (r.phase === 'ended') {
+        this.id = this.url = '';
+        const result = await api('/api/antigravity/auth/status');
+        if (turn === this.generation) this.paint(result.phase === 'signedIn' ? 'signedIn' : 'failed');
+        return;
+      }
+      if (r.phase === 'invalid') this.paint('authorize', true);
+      else {
+        this.id = r.id || '';
+        this.url = r.url || '';
+        if (action !== 'session' || r.phase !== this.phase) this.paint(r.phase);
+      }
+      if (this.id) this.timer = setTimeout(() => this.run('session'), this.phase === 'starting' ? 600 : 1800);
+    } catch {
+      if (turn !== this.generation) return;
+      this.cancel(false);
+      this.paint('unknown');
+    }
+  },
+  paint(phase, invalid = false) {
+    this.phase = phase;
+    const box = $('agyAccountBox');
+    const ok = phase === 'signedIn';
+    const active = ['starting', 'authorize', 'checking'].includes(phase);
+    const hint = { signedIn: 'agyReady', signedOut: 'agyAccountSteps', loading: 'cxChecking',
+      starting: 'agyConnecting', authorize: 'agyAuthorize', checking: 'cxSubmitting',
+      missing: 'agyMissing', busy: 'agyBusy', failed: 'agyFailed', unknown: 'agyUnknown' }[phase];
+    const tone = ok ? 'ok' : ['unknown','failed','missing'].includes(phase) ? 'bad' : 'warn';
+    const badge = ok ? 'cxLoggedIn' : active ? 'cxSubmitting' : phase === 'loading' ? 'cxChecking' : 'cxNeedLogin';
+    box.innerHTML = '<div class="cl ' + tone + '"><div class="cl-h"><b>' + T('agyTitle') +
+      '</b><span class="hc-badge ' + tone + '">' + T(badge) + '</span></div>' +
+      '<div class="cl-hint">' + T(hint || 'agyFailed') + '</div><div class="cl-acts"></div></div>';
+    const acts = box.querySelector('.cl-acts');
+    const button = (key, click, primary = false, parent = acts) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hc-btn' + (primary ? ' hc-btn-primary' : '');
+      b.textContent = T(key);
+      b.onclick = () => click(b);
+      parent.append(b);
+    };
+    if (phase === 'loading') return;
+    if (phase === 'authorize') {
+      const link = document.createElement('a');
+      link.href = this.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = T('cxOpenUrl');
+      link.className = 'hc-btn hc-btn-primary cl-open';
+      acts.append(link);
+      button('clCopyUrl', b => copyText(this.url, b, T('clCopyUrl')));
+      const field = document.createElement('div');
+      field.className = 'cl-code';
+      field.innerHTML = '<input type="password" autocomplete="off" spellcheck="false">';
+      const input = field.firstChild;
+      input.placeholder = T('clCodePlaceholder');
+      input.setAttribute('aria-label', input.placeholder);
+      const submit = () => this.run('code', input.value.trim());
+      button('clSubmit', submit, false, field);
+      input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submit(); } };
+      acts.after(field);
+      if (invalid) {
+        const error = document.createElement('div');
+        error.className = 'cl-err';
+        error.textContent = T('agyInvalid');
+        field.after(error);
+      }
+    }
+    if (active) return button('cxCancel', () => this.cancel());
+    if (phase === 'missing') button('agyRecoveryInstall', async () => {
+      if (await EngineRecovery.ensure('antigravity', true)) this.show(true);
+    }, true);
+    else if (!ok && phase !== 'busy') button('agySignIn', () => this.run('login'), true);
+    button('cxRecheck', () => this.run('status'));
+  }
+};
