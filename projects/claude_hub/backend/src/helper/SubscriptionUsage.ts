@@ -8,6 +8,8 @@ import { Settings } from '../logic_realize/Settings';
 import { HttpJson } from './HttpJson';
 import { CodexStoreHelper } from './CodexStoreHelper';
 import { ClaudeStoreHelper } from './ClaudeStoreHelper';
+import { AntigravityUsage } from './AntigravityUsage';
+import { AntigravityBin } from './AntigravityBin';
 
 export class SubscriptionUsage {
   private static cache = new Map<string, { at: number; data: unknown }>();
@@ -17,6 +19,8 @@ export class SubscriptionUsage {
     const names = [
       ...(config.codex.provider === 'official' ? ['ChatGPT'] : []),
       ...(config.claude.provider === 'official' ? ['Claude'] : []),
+      // 反重力默认就是 official，没装 agy 的用户不该多出一张「未安装」卡片
+      ...(config.antigravity?.provider === 'official' && AntigravityBin.find(Settings.effectiveHomeDir()) ? ['Antigravity'] : []),
     ];
     const key = JSON.stringify([Settings.effectiveHomeDir(), names]);
     const cached = this.cache.get(key);
@@ -88,6 +92,7 @@ export class SubscriptionUsage {
     return undefined;
   }
   private static async read(name: string): Promise<unknown> {
+    if (name === 'Antigravity') return AntigravityUsage.read();
     const rows: { label: string; remaining: number; reset?: string }[] = [];
     try {
       const home = Settings.effectiveHomeDir() || os.homedir();

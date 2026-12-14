@@ -8955,6 +8955,10 @@ const SUBSCRIPTION_REASON = {
   'empty-usage': ['The service returned no usage data', '服务未返回用量数据'],
   'bad-response': ['Unexpected response from the service', '服务返回了无法识别的内容'],
   ENOENT: ['Not signed in on this computer (no credentials file)', '本机尚未登录（找不到凭据文件）'],
+  'agy-missing': ['Antigravity CLI (agy) is not installed', '尚未安装 Antigravity CLI（agy）'],
+  'agy-signed-out': ['Antigravity is not signed in to a Google account. Sign in from the Antigravity engine settings.', 'Antigravity 尚未登录 Google 账号，请在反重力引擎设置中登录'],
+  'agy-timeout': ['Antigravity did not answer in time', 'Antigravity 查询超时'],
+  'agy-api-key': ['Gemini API keys have no account quota to show', '使用 Gemini API Key 时没有账号额度可查'],
 };
 async function refreshSubscriptionUsage() {
   const generation = ++subscriptionGeneration;
