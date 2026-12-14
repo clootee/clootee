@@ -10963,6 +10963,11 @@ const AccountUi = {
     box.appendChild(head);
     if (!u.admin) this.note(box, L('你的工作台是独立隔离的：文件、会话、AI 账号只有你自己能看到。访问控制、局域网和软件更新由管理员统一管理。',
       'Your workspace is isolated. Access control, LAN and software updates are managed by the administrator.'));
+    if (!u.admin) {
+      const prof = document.createElement('a'); prof.href = '/api/cloud/account'; prof.target = '_blank'; prof.rel = 'noopener'; prof.className = 'sx-note acct-more';
+      prof.textContent = L('账号资料：公众号编号、邮箱、手机号、TapTap 账号 ↗', 'Account profile: WeChat ID, mailbox, phone, TapTap ↗');
+      box.appendChild(prof);
+    }
     const sec = document.createElement('div'); sec.className = 'sx-sec'; sec.textContent = L('修改登录密码', 'Change password');
     const row = document.createElement('div'); row.className = 'sx-row';
     const mk = (ph) => { const i = document.createElement('input'); i.type = 'password'; i.className = 'sx-input sx-grow'; i.placeholder = ph; i.autocomplete = 'new-password'; return i; };

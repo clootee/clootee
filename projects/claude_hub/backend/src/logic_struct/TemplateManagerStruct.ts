@@ -25,6 +25,15 @@ export interface TemplateList {
 }
 
 export class TemplateManagerStruct {
+  // 可用模板白名单：CLOOTEE_TEMPLATE_ALLOW="builtin:web-game-3d,custom:我的模板"（逗号分隔，kind:id）。
+  // 多用户网关给子账号实例设置；未设置时不限制。设为空串以外的值后，名单外的模板既不列出也不能应用。
+  static allowed(kind: TemplateKind, id: string): boolean {
+    const raw = process.env.CLOOTEE_TEMPLATE_ALLOW;
+    if (raw === undefined) return true;
+    const list = raw.split(',').map((s) => s.trim()).filter(Boolean);
+    return list.includes(`${kind}:${id}`);
+  }
+
   // 该根目录是否需要选模板：CLAUDE.md 与 AGENTS.md（大小写不敏感）两者都不存在时才需要
   static needsTemplate(rootId: string): { needed: boolean } {
     if (!rootId) throw new Error(`needsTemplate: invalid rootId=${rootId}`);
@@ -51,7 +60,7 @@ export class TemplateManagerStruct {
 
   // 列出可选模板：内置清单 + 模板集合路径下的直接子文件夹
   static listTemplates(): TemplateList {
-    const builtin: TemplateListItem[] = TemplatesConfig.builtin.map((t) => ({
+    const builtin: TemplateListItem[] = TemplatesConfig.builtin.filter((t) => this.allowed('builtin', t.id)).map((t) => ({
       id: t.id,
       kind: 'builtin',
       labelZh: t.label.zh,
@@ -62,7 +71,7 @@ export class TemplateManagerStruct {
     const cp = (Settings.get().templateCollectionPath || '').trim();
     const custom: TemplateListItem[] =
       cp && FsHelper.exists(cp)
-        ? FsHelper.listSubdirs(cp).map((d) => ({
+        ? FsHelper.listSubdirs(cp).filter((d) => this.allowed('custom', d.name)).map((d) => ({
             id: d.name,
             kind: 'custom',
             labelZh: d.name,
@@ -76,6 +85,7 @@ export class TemplateManagerStruct {
   static applyTemplate(rootId: string, kind: TemplateKind, templateId: string): { ok: boolean } {
     if (!rootId) throw new Error(`applyTemplate: invalid rootId=${rootId}`);
     if (!templateId) throw new Error(`applyTemplate: invalid templateId=${templateId}`);
+    if (!this.allowed(kind, templateId)) throw new Error(`applyTemplate: template not allowed, kind=${kind} id=${templateId}`);
     const root = RootManager.getRoot(rootId);
     if (kind === 'builtin') this._applyBuiltin(root.path, templateId);
     else if (kind === 'custom') this._applyCustom(root.path, templateId);
