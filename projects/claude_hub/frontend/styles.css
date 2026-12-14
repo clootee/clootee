@@ -1253,6 +1253,13 @@ body.batch-mode .session-item .si-main { flex: 1; min-width: 0; }
   box-shadow: 0 6px 20px rgba(0,0,0,.3);
   padding: 4px; min-width: 160px;
 }
+#sessionCtxMenu {
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#sessionCtxMenu .ctx-item { min-height: 44px; }
 .ctx-item {
   display: block; width: 100%; text-align: left;
   padding: 8px 10px; font-size: 13px; background: none; border: none;

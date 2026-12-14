@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="vendor/cm/codemirror.min.css" />
   <link rel="stylesheet" href="vendor/cm/theme/material-darker.min.css" />
   <link rel="stylesheet" href="dog.css?v=20261110d" />
-  <link rel="stylesheet" href="styles.css?v=20261214shared" />
+  <link rel="stylesheet" href="styles.css?v=20261214sessionmenu" />
   <style>
     #startupStatus { position: fixed; inset: 0; z-index: 99999; display: grid; place-content: center; gap: 12px; text-align: center; background: var(--bg, #f8fafc); color: var(--text, #0f172a); font: 16px system-ui; }
     #startupTime { font-size: .875em; font-variant-numeric: tabular-nums; }
@@ -1050,8 +1050,11 @@
       <button id="ctxToggleFavorite" class="ctx-item"></button>
       <button id="ctxTogglePinned" class="ctx-item"></button>
       <div class="ctx-sep"></div>
+      <button id="ctxCopySessionId" class="ctx-item"></button>
       <button id="ctxTraceStats" class="ctx-item"></button>
       <button id="ctxOpenWorkdir" class="ctx-item" hidden></button>
+      <div class="ctx-sep"></div>
+      <button id="ctxDeleteSession" class="ctx-item danger"></button>
     </div>
 
     <!-- 主区 -->
@@ -1369,7 +1372,7 @@
     </div>
   </dialog>
 
-  <script src="trans.js?v=20261214agylogin"></script>
+  <script src="trans.js?v=20261214sessionmenu"></script>
   <script src="workspace.js?v=20261029sessionfix"></script>
   <script src="rootwizard.js?v=20261210projlock"></script>
   <script src="health.js?v=20261214agylogin"></script>
@@ -1392,6 +1395,6 @@
   <script src="session-limit.js?v=20261016c"></script>
   <script src="engine-recovery.js?v=20261126agy2"></script>
   <script src="multi-engine.js?v=20261130mobile1"></script>
-  <script src="app.js?v=20261214agylogin"></script>
+  <script src="app.js?v=20261214sessionmenu"></script>
 </body>
 </html>

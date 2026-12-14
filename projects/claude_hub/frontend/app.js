@@ -494,6 +494,8 @@ function applyText() {
   $('ctxMarkTesting').textContent = T('markTesting');
   $('ctxMarkCompleted').textContent = T('markCompleted');
   $('ctxPrompts').textContent = T('projectPrompt');
+  $('ctxCopySessionId').textContent = T('copySessionId');
+  $('ctxDeleteSession').textContent = T('deleteSession');
   $('ctxRenameTitle').textContent = T('renameSession');
   $('ctxTraceStats').textContent = T('ctxTraceStats');
   $('ctxOpenWorkdir').textContent = T('ctxOpenWorkdir');
@@ -2393,10 +2395,7 @@ function renderSessions() {
     });
     div.querySelector('.del').addEventListener('click', async (e) => {
       e.stopPropagation();
-      if (!confirm(s.multiParent ? MultiUi.text('confirmRemoveGroup') : T('confirmRemoveSession'))) return;
-      await api('/api/session/remove', { id: s.id });
-      if (MultiUi.isSelected(s)) await selectSession(null);
-      await loadSessions();
+      await confirmDeleteSession(s);
     });
     // 右键（桌面）/ 长按（移动端）弹出菜单：标记完成 / 置顶
     div.addEventListener('contextmenu', (e) => {
@@ -2460,12 +2459,29 @@ function bindLongPress(el, onLongPress) {
   el.addEventListener('touchcancel', clear);
 }
 
-// 会话操作右键/长按菜单：标记状态（活跃/待测试/已完成，任意互切）/ 置顶（置顶最多 3 个，超出淘汰最早）
+async function confirmDeleteSession(s) {
+  const warning = s.multiParent ? MultiUi.text('confirmRemoveGroup') : T('confirmRemoveSession');
+  if (!confirm(warning + '\n\n' + sessionTitle(s))) return;
+  try {
+    if (isFavoriteDraftId(s.id)) {
+      State.favoriteSessions = State.favoriteSessions.filter(item => item.id !== s.id);
+    } else {
+      await api('/api/session/remove', { id: s.id });
+    }
+    if (MultiUi.isSelected(s)) await selectSession(null);
+    await loadSessions();
+  } catch (e) {
+    alert(e.message || T('deleteSession'));
+  }
+}
+
+// 会话操作右键/长按菜单
 let ctxSession = null;
 function openSessionCtxMenu(session, x, y) {
   ctxSession = session;
   $('ctxSessionSettings').hidden = !MultiUi.canConfigure(session);
   const menu = $('sessionCtxMenu');
+  $('ctxCopySessionId').hidden = isFavoriteDraftId(session.id);
   const status = session.status || 'active';
   document.querySelectorAll('.ctx-status').forEach((b) => {
     b.classList.toggle('current', b.dataset.status === status);
@@ -2480,7 +2496,8 @@ function openSessionCtxMenu(session, x, y) {
   const mw = menu.offsetWidth;
   const mh = menu.offsetHeight;
   menu.style.left = Math.min(x, vw - mw - 8) + 'px';
-  menu.style.top = Math.min(y, vh - mh - 8) + 'px';
+  menu.style.top = Math.max(8, Math.min(y, vh - mh - 8)) + 'px';
+  menu.scrollTop = 0;
 }
 function closeSessionCtxMenu() {
   $('sessionCtxMenu').hidden = true;
@@ -8245,6 +8262,14 @@ function bind() {
     closeSessionCtxMenu();
     editProjectPrompt(id);
   });
+  $('ctxCopySessionId').addEventListener('click', (e) => {
+    if (ctxSession) copyText(ctxSession.claudeSessionId || ctxSession.id, e.currentTarget, T('copySessionId'));
+  });
+  $('ctxDeleteSession').addEventListener('click', () => {
+    const session = ctxSession;
+    closeSessionCtxMenu();
+    if (session) confirmDeleteSession(session);
+  });
   $('ctxRenameTitle').addEventListener('click', ctxRenameTitle);
   $('ctxToggleFavorite').addEventListener('click', ctxToggleFavorite);
   $('ctxTogglePinned').addEventListener('click', ctxTogglePinned);
@@ -8290,7 +8315,9 @@ function bind() {
     if (!$('sessionCtxMenu').hidden && !$('sessionCtxMenu').contains(e.target)) closeSessionCtxMenu();
     if (!$('dirCtxMenu').hidden && !$('dirCtxMenu').contains(e.target)) closeDirCtxMenu();
   });
-  document.addEventListener('scroll', closeSessionCtxMenu, true);
+  document.addEventListener('scroll', (e) => {
+    if (e.target !== $('sessionCtxMenu')) closeSessionCtxMenu();
+  }, true);
   document.addEventListener('scroll', closeDirCtxMenu, true);
   // 侧栏宽度变化会改变标签换行位置，3 行的裁切点要跟着重算
   window.addEventListener('resize', applyFavDirCollapse);
