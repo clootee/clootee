@@ -99,6 +99,7 @@ for (const mode of ['git', 'zip', 'legacy-unix', 'pm2', 'supervised']) test((mod
   const call = async route => (await fetch(url + route, { signal: AbortSignal.timeout(4000) })).json();
   const start = () => {
     const env = { ...process.env, PORT: String(port), GIT_CONFIG_GLOBAL: gitConfig }; delete env.pm_id; delete env.CLOOTEE_DESKTOP;
+    delete env.INVOCATION_ID; delete env.CLOOTEE_SUPERVISED; delete env.CLOOTEE_PUBLIC_PORT;
     if (['pm2','supervised'].includes(mode)) {
       if (mode === 'pm2') env.pm_id = '0';
       else { env.CLOOTEE_SUPERVISED = '1'; env.CLOOTEE_PUBLIC_PORT = String(port); }

@@ -8,12 +8,13 @@ import { EngineProviderConfig, ModelOption } from '../models/Types';
 import { Settings } from './Settings';
 
 type Discovery = Pick<EngineProviderConfig, 'provider' | 'apiKey' | 'baseUrl' | 'modelsUrl'>;
-const googleBase = PROVIDERS.gemini.geminiBase!;
+// Node omits undefined environment entries when spawning a child. Keep the
+// account flow independent of API credentials inherited from the host.
+const accountEnv = { GEMINI_API_KEY: undefined, GOOGLE_API_KEY: undefined, GOOGLE_GEMINI_BASE_URL: undefined };
 
 export class AntigravityProfile {
   private static base(c: Discovery): string {
-    const base = c.provider === 'official' ? process.env.GOOGLE_GEMINI_BASE_URL || googleBase
-      : c.provider === 'custom' ? c.baseUrl : PROVIDERS[c.provider]?.geminiBase;
+    const base = c.provider === 'custom' ? c.baseUrl : PROVIDERS[c.provider]?.geminiBase;
     if (!base) throw new Error('Antigravity requires a Gemini-compatible endpoint');
     const url = this.url(base);
     return url.href.replace(/\/+$/, '').replace(/\/v1beta$/, '');
@@ -28,22 +29,21 @@ export class AntigravityProfile {
 
   static launch(c: EngineProviderConfig) {
     validateGeminiConfig(c);
-    const key = c.provider === 'official' ? process.env.GEMINI_API_KEY : c.apiKey;
+    const args: string[] = [];
+    if (c.model) args.push('--model', c.model.replace(/^models\//, ''));
+    if (c.effort) args.push('--effort', c.effort);
+    if (c.provider === 'official') return { args, env: accountEnv };
+    const key = c.apiKey;
     if (!key) throw new Error('Antigravity CLI requires a Gemini API key');
     const env = { GEMINI_API_KEY: key, GOOGLE_GEMINI_BASE_URL: this.base(c) };
     const settings: Record<string, unknown> = { modelProvider: 'gemini' };
-    const args: string[] = [];
     if (c.model) {
       const model = c.model.replace(/^models\//, '');
-      if (c.provider !== 'official') {
-        settings.customModelsConfig = { customModels: { [model]: {
-          modelId: model, label: model, modelName: 'gemini-api://' + model,
-          apiProvider: 'API_PROVIDER_GOOGLE_GEMINI', modelFeatures: { supportsToolCalls: true }
-        } } };
-      }
-      args.push('--model', model);
+      settings.customModelsConfig = { customModels: { [model]: {
+        modelId: model, label: model, modelName: 'gemini-api://' + model,
+        apiProvider: 'API_PROVIDER_GOOGLE_GEMINI', modelFeatures: { supportsToolCalls: true }
+      } } };
     }
-    if (c.effort) args.push('--effort', c.effort);
     args.push('--settings', JSON.stringify(settings));
     return { args, env };
   }
@@ -53,7 +53,7 @@ export class AntigravityProfile {
       const bin = AntigravityBin.find(Settings.effectiveHomeDir());
       if (!bin) throw new Error('Antigravity CLI (agy) was not found');
       const command = RunAsUser.wrap(bin, ['models'], Settings.runAsUser());
-      const { stdout } = await promisify(execFile)(command.bin, command.args, { windowsHide: true, timeout: 10000 });
+      const { stdout } = await promisify(execFile)(command.bin, command.args, { windowsHide: true, timeout: 10000, env: { ...process.env, ...accountEnv } });
       return { models: stdout.split(/\r?\n/).filter(line => line.includes('\t')).map(line => {
         const [id, label] = line.trim().split('\t');
         return { id, label, source: 'catalog' };

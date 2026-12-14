@@ -39,7 +39,14 @@ export class AntigravityRunner {
         if (price) cb.onEvent?.({ kind: 'system', engine: 'antigravity', name: 'openlux_price', raw: price });
       }
       if (ok && response) cb.onFinal(response);
-      cb.onDone(ok, reason?.split(apiKey).join('[redacted]'));
+      let detail = reason;
+      for (const secret of [apiKey, process.env.GEMINI_API_KEY, process.env.GOOGLE_API_KEY]) {
+        if (secret && detail) detail = detail.split(secret).join('[redacted]');
+      }
+      if (!ok && config.provider === 'official' && /unauthenticated|sign[ -]?in|log[ -]?in|authentication required|not authenticated|no credentials/i.test(detail || '')) {
+        detail = '请用运行 Clootee 的系统用户在终端运行 agy 并登录 Google。Run agy as the Clootee user and sign in with Google.\n' + detail;
+      }
+      cb.onDone(ok, detail);
     };
     return ProcessSpawner.run(bin, args, cwd, {
       onLine(line) {

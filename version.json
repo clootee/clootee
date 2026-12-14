@@ -1,10 +1,10 @@
 {
-  "version": "3.1.56",
+  "version": "3.1.57",
   "minVersion": "2.0.0",
   "force": false,
-  "releasedAt": "2026-12-05",
+  "releasedAt": "2026-12-14",
   "notesI18n": {
-    "zh": "新建会话始终使用你设置的默认引擎，不再被自动换成 Codex；默认引擎同时保存到服务器，换浏览器也一致。",
-    "en": "New sessions always use your chosen default engine and no longer silently switch to Codex; the choice is also saved on the server."
+    "zh": "反重力支持 Gemini 原版账号登录。首次在终端运行 agy 并用 Google 账号登录，之后可直接使用，无需填写 API Key。",
+    "en": "Antigravity can now use your Google account. Sign in once via agy in a terminal, then select Gemini in Clootee without an API key."
   }
 }

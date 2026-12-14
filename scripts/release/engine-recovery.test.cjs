@@ -61,8 +61,14 @@ test('concurrent detections share a single confirmation and do not double instal
   assert.equal(await first, true); assert.equal(await second, true);
   assert.equal(f.calls.filter(([url]) => url === '/api/engine/update').length, 2);
 });
-test('runtime missing executable errors force recovery even if status was stale', async () => {
+test('a refreshed executable path avoids unnecessary reinstallation', async () => {
   const f = fixture({ ready: ['claude','codex'] });
+  assert.equal(await f.recovery.fromError('spawn claude ENOENT', 'task-1'), true);
+  assert.deepEqual(f.calls.map(([url]) => url), ['/api/engine/status?refresh=1']);
+  assert.ok(!f.dialog.open);
+});
+test('runtime missing executable errors prompt once when refresh confirms absence', async () => {
+  const f = fixture({ ready: ['codex'] });
   const request = f.recovery.fromError('spawn claude ENOENT', 'task-1'); await tick();
   assert.equal(f.dialog.open, true);
   assert.equal(await f.recovery.fromError('spawn claude ENOENT', 'task-1'), false);

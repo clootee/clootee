@@ -54,7 +54,7 @@ test('startup asks for unlocking only when the user has enabled a password', asy
       refreshSecurityState: async () => ({ passwordEnabled: enabled, localAccess: true }),
       showLogin: async () => calls.push('unlock'), showAccessError: () => calls.push('error'),
       api: async () => ({ setupDone: true }), startApp: async () => calls.push('start'), showOnboard: async () => calls.push('onboard') };
-    vm.runInNewContext(appSource.slice(appSource.indexOf('async function main() {')).replace(/(?:window\.ClooteeBootReady\s*=\s*)?main\(\);\s*$/, '') + '\nglobalThis.run = main;', context);
+    vm.runInNewContext(appSource.slice(appSource.indexOf('async function main() {'), appSource.indexOf('window.ClooteeBootReady = main();')) + '\nglobalThis.run = main;', context);
     await context.run();
     assert.deepEqual(calls, enabled ? ['unlock'] : ['start']);
   }
@@ -63,7 +63,7 @@ test('a failed status check shows a connection error instead of inventing a logi
   const calls = [];
   const context = { securityKnown: false, applyTheme() {}, applyText() {}, bind() {}, refreshSecurityState: async () => { throw Error('offline'); },
     showAccessError: () => calls.push('connection'), showLogin: () => calls.push('unlock') };
-  vm.runInNewContext(appSource.slice(appSource.indexOf('async function main() {')).replace(/(?:window\.ClooteeBootReady\s*=\s*)?main\(\);\s*$/, '') + '\nglobalThis.run = main;', context);
+  vm.runInNewContext(appSource.slice(appSource.indexOf('async function main() {'), appSource.indexOf('window.ClooteeBootReady = main();')) + '\nglobalThis.run = main;', context);
   await context.run(); assert.deepEqual(calls, ['connection']);
 });
 test('password-free state hides workspace lock and clears only workspace credentials', async () => {

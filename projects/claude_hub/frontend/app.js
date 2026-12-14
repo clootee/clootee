@@ -9131,6 +9131,10 @@ function applyEnginePaneText() {
     const u = providerUi(engine);
     $(`${engine}ProviderLbl`).textContent = T('engProviderLabel');
     // 服务商下拉的选项由 HTML 定义（顺序/值），这里只按 value 改文案
+    if (engine === 'antigravity') {
+      $('agyAccountSteps').textContent = T('agyAccountSteps');
+      $('agyAccountDocs').textContent = T('agyAccountDocs');
+    }
     for (const o of u.select.options) o.textContent = providerOptionText(engine, o.value);
     $(`${engine}BaseUrlLbl`).textContent = engine === 'antigravity' ? 'Gemini API Base URL' : T(engine === 'claude' ? 'engBaseUrlClaude' : 'engBaseUrlCodex');
     u.base.placeholder = engine === 'antigravity' ? 'https://example.com' : T(engine === 'claude' ? 'engBaseUrlPhClaude' : 'engBaseUrlPhCodex');
@@ -9165,6 +9169,7 @@ function providerOptionText(engine, id) {
   if (engine === 'antigravity' && id === 'official') return T('agyLocalProfile');
   if (id === 'official') return T(engine === 'claude' ? 'pvOfficialClaude' : 'pvOfficialCodex');
   // 「官方 API」与「原版订阅」是同一家的两条路：下拉里必须一眼看出这条要填 Key、按量付费
+  if (id === 'gemini' && engine === 'antigravity') return 'Google Gemini API' + T('pvApiTag');
   if (id === 'anthropic' && engine === 'claude') return T('pvAnthropic') + T('pvApiTag');
   if (id === 'openai' && engine === 'codex') return T('pvOpenai') + T('pvApiTag');
   if (id === 'minimax' && engine === 'claude') return T('pvMinimax') + T('pvMinimaxTag');
@@ -10039,6 +10044,7 @@ async function onEffortSelect(engine) {
 function syncProviderVisibility(engine) {
   const u = providerUi(engine);
   const provider = u.select.value;
+  if (engine === 'antigravity') $('agyAccountGuide').hidden = provider !== 'official';
   u.cfg.hidden = provider === 'official' || provider === 'clootee';
   if (provider === 'clootee') u.key.value = '';
   u.custom.hidden = provider !== 'custom';

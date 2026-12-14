@@ -45,6 +45,10 @@ test('named engine infrastructure', async t => {
           onDone: (ok, error) => calls.push([ok, error]),
         });
         const [bin, args, cwd, callbacks, input, shell] = launch;
+        assert.equal(args.includes('--settings'), false);
+        const childEnv = { ...process.env, ...launch[7] };
+        assert.equal(childEnv.GEMINI_API_KEY, undefined);
+        assert.equal(process.env.GEMINI_API_KEY, 'test-credential');
         assert.equal(bin, 'agy'); assert.equal(cwd, temp); assert.equal(shell, false);
         assert.ok(args.includes('--dangerously-skip-permissions'));
         assert.equal(args[args.indexOf('--conversation') + 1], 'session-a');
@@ -58,6 +62,17 @@ test('named engine infrastructure', async t => {
         if (prior === undefined) delete process.env.GEMINI_API_KEY;
         else process.env.GEMINI_API_KEY = prior;
       }
+    });
+    await t.test('Antigravity Google sign-in uses the CLI account without API settings', () => {
+      const { AntigravityProfile } = load('logic_realize/AntigravityProfile');
+      const account = { provider: 'official', apiKey: '', model: '', effort: '' };
+      assert.deepEqual(AntigravityProfile.launch(account).args, []);
+      const { args, env } = AntigravityProfile.launch({ ...account, model: 'gemini-pro', effort: 'high' });
+      assert.deepEqual(args, ['--model', 'gemini-pro', '--effort', 'high']);
+      for (const key of ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GEMINI_BASE_URL']) {
+        assert.equal(({ [key]: 'inherited', ...env })[key], undefined);
+      }
+      assert.throws(() => AntigravityProfile.launch({ ...account, provider: 'gemini' }), /API key/);
     });
     await t.test('Antigravity profiles isolate concurrent launches and native model discovery', async t => {
       const { AntigravityProfile } = load('logic_realize/AntigravityProfile');

@@ -604,11 +604,15 @@
             <div class="eng-acc-body" id="engAccAntigravityBody" hidden>
               <label class="sx-lbl" id="antigravityProviderLbl">服务商</label>
               <select class="sx-input" id="antigravityProviderSelect">
-                <option value="official">Antigravity CLI</option>
+                <option value="official">Gemini 原版（Google 账号登录）</option>
                 <option value="gemini">Google Gemini API</option>
                 <option value="openlux">OpenLux</option>
                 <option value="custom"></option>
               </select>
+              <div class="sx-note" id="agyAccountGuide" hidden>
+                <span id="agyAccountSteps"></span>
+                <a id="agyAccountDocs" href="https://antigravity.google/docs/install/" target="_blank" rel="noopener noreferrer"></a>
+              </div>
               <div id="antigravityProviderCfg" hidden>
                 <div id="antigravityCustomCfg" hidden>
                   <label class="sx-lbl" id="antigravityBaseUrlLbl">Gemini API Base URL</label>
@@ -1357,7 +1361,7 @@
     </div>
   </dialog>
 
-  <script src="trans.js?v=20261210restart4"></script>
+  <script src="trans.js?v=20261214gemini"></script>
   <script src="workspace.js?v=20261029sessionfix"></script>
   <script src="rootwizard.js?v=20261210projlock"></script>
   <script src="health.js?v=20261104runtime"></script>
@@ -1380,6 +1384,6 @@
   <script src="session-limit.js?v=20261016c"></script>
   <script src="engine-recovery.js?v=20261126agy2"></script>
   <script src="multi-engine.js?v=20261130mobile1"></script>
-  <script src="app.js?v=20261212draft1"></script>
+  <script src="app.js?v=20261214gemini"></script>
 </body>
 </html>
