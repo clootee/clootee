@@ -2001,8 +2001,9 @@ function renderFavDirFilter() {
     if ($('favDirMoreRow')) $('favDirMoreRow').hidden = true;
     return;
   }
+  const disabledRoots = new Set(State.roots.filter(r => r.sharedPromptDisabled).map(r => r.id));
   box.innerHTML = opts
-    .map((o) => `<button class="fdf-tag${o.rootId === FavDir.rootId ? ' active' : ''}" data-fdf="${escapeHtml(o.rootId)}" title="${escapeHtml(favDirTitle(o))}"><span class="fdf-nm">${escapeHtml(favDirLabel(o.name))}</span><i>${o.count}</i>${favDirDots(o)}</button>`)
+    .map((o) => `<button class="fdf-tag${o.rootId === FavDir.rootId ? ' active' : ''}" data-fdf="${escapeHtml(o.rootId)}" title="${escapeHtml(favDirTitle(o))}"><span class="fdf-nm">${escapeHtml(favDirLabel(o.name))}</span><i>${o.count}</i>${disabledRoots.has(o.rootId) ? `<span class="shared-off">${T('sharedPromptOff')}</span>` : ''}${favDirDots(o)}</button>`)
     .join('')
     + (FavDir.rootId ? `<button class="fdf-clear" id="fdfClear" title="${escapeHtml(T('clearFilter'))}">✕</button>` : '');
   box.querySelectorAll('.fdf-tag').forEach((el) => {
@@ -2093,6 +2094,7 @@ function openDirCtxMenu(opt, x, y) {
   $('dirCtxPath').textContent = (root && root.path) || T('dirCtxLoading');
   $('dirCtxInfo').className = 'dir-ctx-info';
   $('dirCtxInfo').textContent = T('dirCtxLoading');
+  $('dirCtxShared').textContent = T(root?.sharedPromptDisabled ? 'sharedPromptOff' : 'sharedPrompt') + ' ›';
   $('dirCtxPrompt').textContent = T('projectPrompt');
   $('dirCtxCopy').textContent = T('dirCtxCopyPath');
   $('dirCtxOpen').textContent = T('dirCtxOpen');
@@ -2130,6 +2132,41 @@ async function loadDirCtxInfo(opt) {
     Tn('dirCtxFiles', info.files),
     Tn('dirCtxSessions', opt.count),
   ].join(' · ');
+}
+
+function manageSharedPrompt() {
+  const root = State.roots.find(r => r.id === dirCtxOpt?.rootId);
+  closeDirCtxMenu();
+  if (!root) return;
+  const dialog = $('sharedPromptDialog');
+  const disabled = !!root.sharedPromptDisabled;
+  dialog.dataset.rootId = root.id;
+  dialog.dataset.disable = String(!disabled);
+  $('sharedPromptTitle').textContent = T('sharedPrompt') + ' · ' + root.name;
+  $('sharedPromptState').textContent = T(disabled ? 'sharedPromptOff' : 'sharedPromptOn');
+  $('sharedPromptHint').textContent = T(disabled ? 'sharedPromptOffHint' : 'sharedPromptOnHint');
+  $('sharedPromptToggle').textContent = T(disabled ? 'sharedPromptEnable' : 'sharedPromptDisable');
+  $('sharedPromptCancel').textContent = T('cancel');
+  dialog.showModal();
+}
+
+async function toggleSharedPrompt() {
+  const dialog = $('sharedPromptDialog');
+  const toggle = $('sharedPromptToggle');
+  toggle.disabled = $('sharedPromptCancel').disabled = true;
+  try {
+    const data = await api('/api/root/shared-prompt', {
+      id: dialog.dataset.rootId, disabled: dialog.dataset.disable === 'true',
+    });
+    const root = State.roots.find(r => r.id === data.id);
+    if (root) root.sharedPromptDisabled = data.disabled;
+    dialog.close();
+    renderFavDirFilter();
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    toggle.disabled = $('sharedPromptCancel').disabled = false;
+  }
 }
 
 async function editProjectPrompt(rootId) {
@@ -8223,6 +8260,12 @@ function bind() {
     });
   }
   $('projectPromptBtn').addEventListener('click', () => editProjectPrompt(State.rootId));
+  $('dirCtxShared').addEventListener('click', manageSharedPrompt);
+  $('sharedPromptToggle').addEventListener('click', toggleSharedPrompt);
+  $('sharedPromptCancel').addEventListener('click', () => $('sharedPromptDialog').close());
+  $('sharedPromptDialog').addEventListener('cancel', e => {
+    if ($('sharedPromptToggle').disabled) e.preventDefault();
+  });
   $('dirCtxPrompt').addEventListener('click', () => {
     const id = dirCtxOpt?.rootId;
     closeDirCtxMenu();

@@ -6,6 +6,7 @@ export interface RootLink {
 }
 
 export interface Root {
+  sharedPromptDisabled?: boolean;
   multiParentRootId?: string;
   multiChildRootIds?: string[];
   quickStartRequestId?: string; // 新手自动创建请求：断线重试时复用该请求已建的目录

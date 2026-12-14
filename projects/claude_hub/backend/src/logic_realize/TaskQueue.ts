@@ -1,3 +1,5 @@
+import { MultiEngine } from './MultiEngine';
+import { RootManager } from './RootManager';
 import { PromptGuides } from '../helper/PromptGuides';
 import { Paths } from '../paths';
 // 任务队列调度（实现）：填充运行期状态（进程句柄/被杀集合）与持久化广播细节
@@ -36,7 +38,12 @@ export class TaskQueue extends TaskQueueStruct {
     cb: RunCallbacks,
   ): LaunchResult {
     try {
-      return { handle: runner.execute(session, rootPath, PromptGuides.append(prompt, Paths.DATA_ROOT), cb) };
+      const project = RootManager.getRoot(MultiEngine.parentRoot(session.rootId));
+      const disabled = project.sharedPromptDisabled === true;
+      if (disabled) ProjectPrompt.removeShared([project.path, rootPath]);
+      this._ensureProjectPrompt(rootPath, project.id, disabled);
+      const input = disabled ? prompt : PromptGuides.append(prompt, Paths.DATA_ROOT);
+      return { handle: runner.execute(session, rootPath, input, cb) };
     } catch (e: unknown) {
       const message = ErrorHandler.handle(e, `TaskQueue.launch(${session.engine})`);
       return {
@@ -246,10 +253,10 @@ export class TaskQueue extends TaskQueueStruct {
     return session.claudeSessionId ? `${session.rootId}:${session.claudeSessionId}` : session.id;
   }
 
-  protected static _ensureProjectPrompt(rootPath: string, rootId: string): void {
+  protected static _ensureProjectPrompt(rootPath: string, rootId: string, disabled: boolean): void {
     try {
       ProjectPrompt.syncLocal(rootPath, ProjectPrompt.getLocal(rootId));
-      ProjectPrompt.ensure(rootPath);
+      if (!disabled) ProjectPrompt.ensure(rootPath);
     } catch {
       // 写不进去（只读目录/权限等）不影响任务本身
     }

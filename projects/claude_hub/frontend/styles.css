@@ -3696,16 +3696,19 @@ body.rabbit { --session-notice-fg: var(--text); --session-notice-action: var(--t
 /* 模型区与上方内容（登录卡 / API Key）之间留出间隙，拉取按钮不再贴边 */
 #claudeModelBox, #codexModelBox { margin-top: 16px; padding-top: 4px; }
 
-#projectPromptDialog {
+#sharedPromptDialog, #projectPromptDialog {
   width: min(38rem, 92vw);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 10px;
 }
-#projectPromptDialog::backdrop { background: rgb(0 0 0 / 55%); }
+#sharedPromptDialog { width: min(26rem, 92vw); overflow-wrap: anywhere; }
+#sharedPromptHint { color: var(--muted); line-height: 1.6; font-size: 14px; }
+.fdf-tag .shared-off { color: var(--orange, #d29922); font-size: 10px; }
+#sharedPromptDialog::backdrop, #projectPromptDialog::backdrop { background: rgb(0 0 0 / 55%); }
 #projectPromptText { display: block; width: 100%; margin: 12px 0; max-height: 55vh; resize: vertical; }
-#projectPromptDialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
+#sharedPromptDialog .actions, #projectPromptDialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* 访问控制 · 账号列表 */
 .acct-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }

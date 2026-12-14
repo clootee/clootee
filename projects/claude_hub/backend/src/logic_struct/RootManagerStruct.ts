@@ -25,6 +25,14 @@ export class RootManagerStruct {
     return JsonStore.read<Root[]>(Paths.ROOTS_FILE, []);
   }
 
+  static setSharedPromptDisabled(id: string, disabled: boolean): void {
+    const roots = this.listRoots();
+    const root = roots.find(r => r.id === id);
+    if (!root || typeof disabled !== 'boolean') throw new Error('Invalid shared prompt setting');
+    root.sharedPromptDisabled = disabled;
+    JsonStore.write(Paths.ROOTS_FILE, roots);
+  }
+
   static markInternalRoots(parents: Record<string, string>): void {
     const roots = this.listRoots(); let changed = false;
     for (const root of roots) if (parents[root.id] && root.multiParentRootId !== parents[root.id]) {

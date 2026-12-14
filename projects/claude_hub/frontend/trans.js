@@ -287,7 +287,20 @@ const DICT = {
   dirCtxSessions: { en: '{n} sessions here', zh: '本目录 {n} 个会话' },
   dirCtxLoading: { en: 'Reading…', zh: '读取中…' },
   dirCtxMissing: { en: 'Directory no longer exists', zh: '该目录已不存在' },
-  projectPrompt: { en: 'Shared project prompt', zh: '项目共同提示词' },
+  sharedPrompt: { en: 'Shared prompts', zh: '共享提示词' },
+  sharedPromptOn: { en: 'Shared prompts enabled', zh: '已开启共享提示词' },
+  sharedPromptOff: { en: 'Shared prompts disabled', zh: '已关闭共享提示词' },
+  sharedPromptEnable: { en: 'Enable shared prompts', zh: '开启共享提示词' },
+  sharedPromptDisable: { en: 'Disable shared prompts', zh: '关闭共享提示词' },
+  sharedPromptOnHint: {
+    zh: '关闭后，将移除本项目 CLAUDE.md 和 AGENTS.md 中自动写入的共享提示词，停止追加快捷标签说明和共享指引。项目共同提示词和手写内容会保留。',
+    en: 'Disabling removes automatic shared blocks from this project’s CLAUDE.md and AGENTS.md and stops adding tag descriptions and shared guides. Project prompts and handwritten instructions stay in place.'
+  },
+  sharedPromptOffHint: {
+    zh: '开启后，本项目从下次发送消息起恢复使用全局提示词、快捷标签说明和共享指引。其他项目不受影响。',
+    en: 'Enable to apply global prompts, tag descriptions and shared guides from the next message in this project. Other projects are unaffected.'
+  },
+  projectPrompt: { en: 'Project-specific prompt', zh: '项目共同提示词' },
   projectPromptHint: { en: 'Both tools use this prompt for this project. Edit and save to update it, or clear and save to remove it.', zh: '两个工具共用这段项目提示词。修改后保存即可更新，清空后保存即可移除。' },
   dirCtxCopyPath: { en: 'Copy path', zh: '复制路径' },
   dirCtxCopied: { en: 'Path copied', zh: '路径已复制' },

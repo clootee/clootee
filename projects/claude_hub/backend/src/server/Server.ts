@@ -562,6 +562,20 @@ export class Server {
         return { prompt: ProjectPrompt.getLocal(root.id) || '' };
       }),
     );
+    app.post('/api/root/shared-prompt', (req, res) =>
+      this._wrap(res, 'root.sharedPrompt', () => {
+        const { id, disabled } = req.body;
+        if (typeof id !== 'string' || typeof disabled !== 'boolean') throw new Error('Invalid shared prompt setting');
+        const root = RootManager.getRoot(MultiEngine.parentRoot(id));
+        if (disabled) {
+          const children = RootManager.listRoots().filter(r => r.id !== root.id &&
+            MultiEngine.parentRoot(r.id) === root.id && fs.existsSync(r.path));
+          ProjectPrompt.removeShared([root.path, ...children.map(r => r.path)]);
+        }
+        RootManager.setSharedPromptDisabled(root.id, disabled);
+        return { id: root.id, disabled };
+      }),
+    );
     app.post('/api/root/prompt', (req, res) =>
       this._wrap(res, 'root.setPrompt', () => {
         const root = RootManager.getRoot(MultiEngine.parentRoot(String(req.body.id || '')));

@@ -11,6 +11,24 @@ export class ProjectPrompt extends ProjectPromptStruct {
     return path.join(Paths.DATA_ROOT, 'project_prompts.json');
   }
 
+  // Validate all instruction files before changing any. Leave handwritten text and project prompts alone.
+  static removeShared(dirs: string[]): void {
+    const changes = [];
+    for (const dir of new Set(dirs)) {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (!/^(claude|agents)\.md$/i.test(entry.name)) continue;
+        const file = path.join(dir, entry.name);
+        if (!entry.isFile()) throw new Error(`Expected a regular file: ${file}`);
+        const current = fs.readFileSync(file, 'utf8');
+        const next = PromptBlock.removeShared(current);
+        if (next === current) continue;
+        fs.accessSync(file, fs.constants.W_OK);
+        changes.push({ file, next });
+      }
+    }
+    for (const { file, next } of changes) this._writeFile(file, next);
+  }
+
   static getLocal(id: string): string | undefined {
     return JsonStore.read<Record<string, string>>(this.settingsFile, {})[id];
   }

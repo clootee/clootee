@@ -17,7 +17,6 @@ import { CostPolicy } from '../helper/CostPolicy';
 import { SessionLimit } from '../helper/SessionLimit';
 import { Settings } from '../logic_realize/Settings';
 import { SUBSCRIPTION_PROVIDERS } from '../config/ClaudePricing';
-import { ProjectPrompt } from '../logic_realize/ProjectPrompt';
 import { RunCallbacks } from './ClaudeRunnerStruct';
 import { Session, Task, Message } from '../models/Types';
 
@@ -166,7 +165,6 @@ export class TaskQueueStruct {
 
   // ── 调度骨架：_startTask ───────────────────────────────────────────
   // RootManager.getRoot         → 取根目录路径作为 claude 工作目录
-  // this._ensureProjectPrompt   → 确保预设系统提示词已写入项目（realize，失败不阻断）
   // TraceStore.record           → 记录任务起点（含完整 prompt 与工作目录）
   // this._markRunning           → 任务置为 running 并落盘 + 广播（realize）
   // this._recordUserMessage     → 记录用户消息进入最终消息列表（realize）
@@ -193,7 +191,6 @@ export class TaskQueueStruct {
     task.costBlocked = false;
     CostOptimizer.consume(task.costApproval);
     const root = RootManager.getRoot(session.rootId);
-    this._ensureProjectPrompt(root.path, MultiEngine.parentRoot(root.id));
     MultiEngine.ensureIdentity(session);
 
     // 轨迹：记录任务起点（含完整 prompt 与工作目录），后续引擎事件都挂在这个 taskId 下
@@ -406,8 +403,6 @@ export class TaskQueueStruct {
   // 轨迹落盘用的会话 id：草稿首跑中途 claude 会回报真实 uuid，之后事件必须写进真实 id 的文件
   protected static _traceSessionId(_sessionId: string): string { throw new Error('Not implemented'); }
 
-  // 预设系统提示词写入（失败不得阻断任务执行）
-  protected static _ensureProjectPrompt(_rootPath: string, _rootId: string): void { throw new Error('Not implemented'); }
 
   // 供 Realize 内部构造消息复用
   protected static _newMessage(_taskId: string, _role: Message['role'], _text: string): Message { throw new Error('Not implemented'); }

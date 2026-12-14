@@ -208,7 +208,8 @@ export class MultiEngine {
     this.safeDir(base);
     const projectPrompt = ProjectPrompt.getLocal(rootId);
     ProjectPrompt.syncLocal(root.path, projectPrompt);
-    ProjectPrompt.ensure(root.path);
+    if (root.sharedPromptDisabled) ProjectPrompt.removeShared([root.path]);
+    else ProjectPrompt.ensure(root.path);
     // Check every target before creating sessions; never follow directory symlinks.
     for (const [index, e] of entries.entries()) {
       const dir = path.join(base, e.name);
@@ -222,7 +223,8 @@ export class MultiEngine {
         if (!existing) fs.copyFileSync(path.join(root.path, source), target, fs.constants.COPYFILE_EXCL);
       }
       ProjectPrompt.syncLocal(dir, projectPrompt);
-      ProjectPrompt.ensure(dir);
+      if (root.sharedPromptDisabled) ProjectPrompt.removeShared([dir]);
+      else ProjectPrompt.ensure(dir);
       this.writeIdentity(dir, index, e);
     }
     const g: Group = { id: Ids.short('multi'), rootId, members: [] };

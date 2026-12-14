@@ -23,6 +23,18 @@ export class PromptBlock {
     return content.slice(0, start) + block + (block ? tail : tail.replace(/^\r?\n/, ''));
   }
 
+  static removeShared(content: string): string {
+    const start = content.indexOf(this.START);
+    const end = content.indexOf(this.END);
+    if (start < 0 && end < 0) return content;
+    if (start < 0 || end < start || content.indexOf(this.START, start + 1) >= 0
+      || content.indexOf(this.END, end + 1) >= 0) throw new Error('Invalid shared prompt markers');
+    const block = content.slice(start, end);
+    if (block.includes(this.PROJECT_START) || block.includes(this.PROJECT_END))
+      throw new Error('Overlapping prompt markers');
+    return content.slice(0, start) + content.slice(end + this.END.length).replace(/^\r?\n/, '');
+  }
+
   // 文本里是否已包含该提示词（标记块内容一致，或用户手写的原文已在文中）
   static has(content: string, prompt: string): boolean {
     const body = this._norm(prompt);
