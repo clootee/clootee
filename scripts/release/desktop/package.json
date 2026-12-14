@@ -75,7 +75,7 @@
       "category": "public.app-category.productivity",
       "icon": "icon.icns",
       "hardenedRuntime": true,
-      "x64ArchFiles": "Contents/Resources/runtimes/**/bin/node"
+      "x64ArchFiles": "Contents/Resources/{runtimes/**/bin/node,payload/projects/claude_hub/backend/node_modules/@lydell/node-pty-darwin-*/prebuilds/darwin-*/{pty.node,spawn-helper}}"
     },
     "dmg": {
       "title": "Clootee",
