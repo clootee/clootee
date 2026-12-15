@@ -64,6 +64,8 @@ export interface AppSettings {
   systemPrompt: string;
   // 快捷前缀标签分组（用户可在设置里自定义；空数组=不显示标签行）
   quickGroups: QuickGroup[];
+  // 对话正文、输入框与快捷标签的字号倍数（1 / 1.25 / 1.5 / 2），按账号保存在服务端
+  fontScale: number;
   // 模板集合路径：设置后，该目录下每个直接子文件夹都作为一个自定义项目模板，
   // 新建/选择根目录且缺少 CLAUDE.md/AGENTS.md 时可选用，选中即把子文件夹内容复制覆盖到项目里。空=未设置。
   templateCollectionPath: string;
@@ -145,6 +147,7 @@ export class SettingsStruct {
       quickGroups: raw && Array.isArray(raw.quickGroups)
         ? this._sanitizeQuickGroups(raw.quickGroups)
         : this.defaultQuickGroups(),
+      fontScale: this._sanitizeFontScale(raw && raw.fontScale),
       templateCollectionPath:
         raw && typeof raw.templateCollectionPath === 'string' ? raw.templateCollectionPath : '',
       autoCompact: this._sanitizeAutoCompact(raw && raw.autoCompact),
@@ -238,6 +241,7 @@ export class SettingsStruct {
     if (typeof patch.setupDone === 'boolean') next.setupDone = patch.setupDone;
     if (typeof patch.systemPrompt === 'string') next.systemPrompt = patch.systemPrompt;
     if (Array.isArray(patch.quickGroups)) next.quickGroups = this._sanitizeQuickGroups(patch.quickGroups);
+    if (patch.fontScale !== undefined) next.fontScale = this._sanitizeFontScale(patch.fontScale);
     if (typeof patch.templateCollectionPath === 'string')
       next.templateCollectionPath = patch.templateCollectionPath.trim();
     if (patch.autoCompact) next.autoCompact = this._sanitizeAutoCompact(patch.autoCompact);
@@ -250,6 +254,12 @@ export class SettingsStruct {
       next.runAsUserName = name;
     }
     return this._patch(next);
+  }
+
+  static readonly FONT_SCALES = [1, 1.25, 1.5, 2];
+  protected static _sanitizeFontScale(v: unknown): number {
+    const n = Number(v);
+    return this.FONT_SCALES.includes(n) ? n : 1;
   }
 
   private static _patch(patch: Partial<AppSettings>): AppSettings {
@@ -274,6 +284,7 @@ export class SettingsStruct {
       setupDone: patch.setupDone ?? cur.setupDone,
       systemPrompt: patch.systemPrompt ?? cur.systemPrompt,
       quickGroups: patch.quickGroups ?? cur.quickGroups,
+      fontScale: patch.fontScale ?? cur.fontScale,
       templateCollectionPath: patch.templateCollectionPath ?? cur.templateCollectionPath,
       autoCompact: patch.autoCompact ?? cur.autoCompact,
       maxConcurrentTasks: patch.maxConcurrentTasks ?? cur.maxConcurrentTasks,

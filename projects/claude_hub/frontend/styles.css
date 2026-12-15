@@ -3732,3 +3732,18 @@ body.rabbit { --session-notice-fg: var(--text); --session-notice-action: var(--t
 .rs-prog.ok .rs-prog-bar { background: var(--green, #3fb950); }
 .rs-prog.err .rs-prog-bar { background: var(--red, #e5534b); }
 .rs-log { max-height: 220px; overflow: auto; font-size: 12px; line-height: 1.5; padding: 8px 10px; margin-top: 8px; border-radius: 6px; background: rgba(0,0,0,.25); white-space: pre-wrap; word-break: break-all; }
+
+/* ── 字体大小（主题面板 → 字体大小）：只放大对话正文、输入框与快捷标签，布局尺寸不变；
+      行高用无单位倍数，随字号等比变化。默认 1 倍时不加任何规则。 ── */
+.font-scale-title { margin-top: 12px; }
+.font-scale-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.font-scale-opt { flex: 1 1 0; min-width: 56px; padding: 6px 8px; font-size: 13px; cursor: pointer; }
+.font-scale-opt.on { border-color: var(--accent, #4c8dff); color: var(--accent, #4c8dff); background: var(--active); }
+body.font-scaled .msg .msg-body { font-size: calc(14px * var(--chat-scale, 1)); line-height: 1.55; }
+body.font-scaled #taskInput { font-size: calc(14px * var(--chat-scale, 1)); line-height: 1.5; min-height: calc(56px * var(--chat-scale, 1)); }
+body.font-scaled .quick-bar { gap: calc(4px * var(--chat-scale, 1)) calc(5px * var(--chat-scale, 1)); }
+body.font-scaled .quick-tag { font-size: calc(11px * var(--chat-scale, 1)); padding: calc(2px * var(--chat-scale, 1)) calc(10px * var(--chat-scale, 1)); }
+body.font-scaled .slash-prefix-pill { font-size: calc(12px * var(--chat-scale, 1)); }
+@media (max-width: 860px) {
+  body.font-scaled #taskInput { min-height: calc(44px * var(--chat-scale, 1)); max-height: 40vh; }
+}

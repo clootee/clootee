@@ -1,10 +1,10 @@
 {
-  "version": "3.1.60",
+  "version": "3.1.61",
   "minVersion": "2.0.0",
   "force": false,
-  "releasedAt": "2026-12-14",
+  "releasedAt": "2026-12-15",
   "notesI18n": {
-    "zh": "会话菜单支持复制编号和确认删除，增大按钮点击区域。",
-    "en": "Copy session IDs and confirm deletion from the session menu, now with taller buttons."
+    "zh": "主题面板新增字体大小：对话、输入框和快捷标签可放大到 1.25、1.5 或 2 倍，按账号保存。",
+    "en": "Text size in the theme panel: enlarge chat, input and quick tags to 1.25x, 1.5x or 2x, saved per account."
   }
 }

@@ -675,9 +675,33 @@ function renderThemePanel() {
     el.onclick = () => pickTheme(el.dataset.theme);
   });
 }
+// 字体大小：对话正文、输入框与快捷标签按倍数放大（行高随字号等比变化），按账号保存在服务端
+const FONT_SCALES = [1, 1.25, 1.5, 2];
+function applyFontScale(v) {
+  const n = FONT_SCALES.indexOf(Number(v)) >= 0 ? Number(v) : 1;
+  State.settings.fontScale = n;
+  document.documentElement.style.setProperty('--chat-scale', String(n));
+  document.body.classList.toggle('font-scaled', n !== 1);
+}
+function renderFontScale() {
+  const cur = State.settings.fontScale || 1;
+  $('fontScaleTitle').textContent = T('fontScaleTitle');
+  $('fontScaleRow').innerHTML = FONT_SCALES.map((n) =>
+    `<button type="button" class="font-scale-opt${n === cur ? ' on' : ''}" data-scale="${n}">${n === 1 ? escapeHtml(T('fontScaleNormal')) : n + '×'}</button>`).join('');
+  $('fontScaleRow').querySelectorAll('[data-scale]').forEach((el) => {
+    el.onclick = async () => {
+      const prev = State.settings.fontScale || 1;
+      applyFontScale(el.dataset.scale);
+      renderFontScale();
+      try { const s = await api('/api/settings', { fontScale: Number(el.dataset.scale) }); applyFontScale(s && s.fontScale); }
+      catch (e) { applyFontScale(prev); alert(ErrorHandler.handle(e, 'FontScale.save')); }
+      renderFontScale();
+    };
+  });
+}
 function toggleThemePanel() {
   const p = $('themePanel');
-  if (p.hidden) { renderThemePanel(); p.hidden = false; }
+  if (p.hidden) { renderThemePanel(); renderFontScale(); p.hidden = false; }
   else p.hidden = true;
 }
 function closeThemePanel() {
@@ -8551,6 +8575,7 @@ async function loadSettings() {
       State.settings.systemPrompt = typeof s.systemPrompt === 'string' ? s.systemPrompt : '';
       State.settings.templateCollectionPath = typeof s.templateCollectionPath === 'string' ? s.templateCollectionPath : '';
       State.settings.quickGroups = Array.isArray(s.quickGroups) ? s.quickGroups : [];
+      applyFontScale(s.fontScale);
       if (s.autoCompact) State.settings.autoCompact = s.autoCompact;
       if (Number.isInteger(s.maxConcurrentTasks)) State.settings.maxConcurrentTasks = s.maxConcurrentTasks;
       State.settings.claudePromptCache = s.claudePromptCache || '1h';

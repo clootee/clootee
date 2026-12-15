@@ -543,6 +543,8 @@ const DICT = {
   },
   // ── 主题选择面板 ──
   themePick: { en: 'Choose a theme', zh: '选择主题' },
+  fontScaleTitle: { en: 'Text size (chat, input, tags)', zh: '字体大小（对话、输入框、标签）' },
+  fontScaleNormal: { en: 'Default', zh: '标准' },
   themeDark: { en: 'Classic Dark', zh: '经典深色' },
   themeLight: { en: 'Classic Light', zh: '经典浅色' },
   themeOcean: { en: 'Ocean Blue', zh: '大海蓝' },
