@@ -1,10 +1,10 @@
 {
-  "version": "3.1.61",
+  "version": "3.1.62",
   "minVersion": "2.0.0",
   "force": false,
   "releasedAt": "2026-12-15",
   "notesI18n": {
-    "zh": "主题面板新增字体大小：对话、输入框和快捷标签可放大到 1.25、1.5 或 2 倍，按账号保存。",
-    "en": "Text size in the theme panel: enlarge chat, input and quick tags to 1.25x, 1.5x or 2x, saved per account."
+    "zh": "支持由服务端下发界面默认值（主题、会话列表模式），多用户子账号首次打开即可使用管理员设定的默认界面。",
+    "en": "Server-provided UI defaults (theme, session list view) so managed accounts open with the admin-chosen layout."
   }
 }

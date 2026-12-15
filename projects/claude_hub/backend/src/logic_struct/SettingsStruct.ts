@@ -50,6 +50,8 @@ export const MAX_CONCURRENT_MIN = 1;
 export const MAX_CONCURRENT_MAX = 20;
 export const MAX_CONCURRENT_DEFAULT = 10;
 
+export interface UiDefaults { theme?: string; listMode?: 'single' | 'favorites' | 'all' }
+
 export interface AppSettings {
   multiEngine: { enabled: boolean; engines: MultiEngineEntry[] };
   costOptimization: CostPolicySettings;
@@ -66,6 +68,8 @@ export interface AppSettings {
   quickGroups: QuickGroup[];
   // 对话正文、输入框与快捷标签的字号倍数（1 / 1.25 / 1.5 / 2），按账号保存在服务端
   fontScale: number;
+  // 界面默认值（如多用户环境给子账号的默认主题/会话列表模式）：前端仅在浏览器里还没有该项时采用
+  uiDefaults: UiDefaults;
   // 模板集合路径：设置后，该目录下每个直接子文件夹都作为一个自定义项目模板，
   // 新建/选择根目录且缺少 CLAUDE.md/AGENTS.md 时可选用，选中即把子文件夹内容复制覆盖到项目里。空=未设置。
   templateCollectionPath: string;
@@ -148,6 +152,7 @@ export class SettingsStruct {
         ? this._sanitizeQuickGroups(raw.quickGroups)
         : this.defaultQuickGroups(),
       fontScale: this._sanitizeFontScale(raw && raw.fontScale),
+      uiDefaults: this._sanitizeUiDefaults(raw && raw.uiDefaults),
       templateCollectionPath:
         raw && typeof raw.templateCollectionPath === 'string' ? raw.templateCollectionPath : '',
       autoCompact: this._sanitizeAutoCompact(raw && raw.autoCompact),
@@ -242,6 +247,7 @@ export class SettingsStruct {
     if (typeof patch.systemPrompt === 'string') next.systemPrompt = patch.systemPrompt;
     if (Array.isArray(patch.quickGroups)) next.quickGroups = this._sanitizeQuickGroups(patch.quickGroups);
     if (patch.fontScale !== undefined) next.fontScale = this._sanitizeFontScale(patch.fontScale);
+    if (patch.uiDefaults !== undefined) next.uiDefaults = this._sanitizeUiDefaults(patch.uiDefaults);
     if (typeof patch.templateCollectionPath === 'string')
       next.templateCollectionPath = patch.templateCollectionPath.trim();
     if (patch.autoCompact) next.autoCompact = this._sanitizeAutoCompact(patch.autoCompact);
@@ -257,6 +263,13 @@ export class SettingsStruct {
   }
 
   static readonly FONT_SCALES = [1, 1.25, 1.5, 2];
+  protected static _sanitizeUiDefaults(v: unknown): UiDefaults {
+    const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+    const out: UiDefaults = {};
+    if (typeof o.theme === 'string' && /^[a-z-]{1,20}$/.test(o.theme)) out.theme = o.theme;
+    if (o.listMode === 'single' || o.listMode === 'favorites' || o.listMode === 'all') out.listMode = o.listMode;
+    return out;
+  }
   protected static _sanitizeFontScale(v: unknown): number {
     const n = Number(v);
     return this.FONT_SCALES.includes(n) ? n : 1;
@@ -285,6 +298,7 @@ export class SettingsStruct {
       systemPrompt: patch.systemPrompt ?? cur.systemPrompt,
       quickGroups: patch.quickGroups ?? cur.quickGroups,
       fontScale: patch.fontScale ?? cur.fontScale,
+      uiDefaults: patch.uiDefaults ?? cur.uiDefaults,
       templateCollectionPath: patch.templateCollectionPath ?? cur.templateCollectionPath,
       autoCompact: patch.autoCompact ?? cur.autoCompact,
       maxConcurrentTasks: patch.maxConcurrentTasks ?? cur.maxConcurrentTasks,

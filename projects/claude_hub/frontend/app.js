@@ -683,6 +683,14 @@ function applyFontScale(v) {
   document.documentElement.style.setProperty('--chat-scale', String(n));
   document.body.classList.toggle('font-scaled', n !== 1);
 }
+// 服务端下发的界面默认值：只在本浏览器还没选过时采用，用户自己改过的一律保留
+function applyUiDefaults(d) {
+  if (!d || typeof d !== 'object') return;
+  try {
+    if (d.theme && !localStorage.getItem('theme')) { localStorage.setItem('theme', d.theme); applyTheme(); }
+    if (d.listMode && !localStorage.getItem('listMode')) setListMode(d.listMode);
+  } catch { /* 禁用本地存储时忽略 */ }
+}
 function renderFontScale() {
   const cur = State.settings.fontScale || 1;
   $('fontScaleTitle').textContent = T('fontScaleTitle');
@@ -8576,6 +8584,7 @@ async function loadSettings() {
       State.settings.templateCollectionPath = typeof s.templateCollectionPath === 'string' ? s.templateCollectionPath : '';
       State.settings.quickGroups = Array.isArray(s.quickGroups) ? s.quickGroups : [];
       applyFontScale(s.fontScale);
+      applyUiDefaults(s.uiDefaults);
       if (s.autoCompact) State.settings.autoCompact = s.autoCompact;
       if (Number.isInteger(s.maxConcurrentTasks)) State.settings.maxConcurrentTasks = s.maxConcurrentTasks;
       State.settings.claudePromptCache = s.claudePromptCache || '1h';
