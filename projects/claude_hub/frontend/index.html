@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="vendor/cm/codemirror.min.css" />
   <link rel="stylesheet" href="vendor/cm/theme/material-darker.min.css" />
   <link rel="stylesheet" href="dog.css?v=20261110d" />
-  <link rel="stylesheet" href="styles.css?v=20261215fontscale" />
+  <link rel="stylesheet" href="styles.css?v=20261215fontscale2" />
   <style>
     #startupStatus { position: fixed; inset: 0; z-index: 99999; display: grid; place-content: center; gap: 12px; text-align: center; background: var(--bg, #f8fafc); color: var(--text, #0f172a); font: 16px system-ui; }
     #startupTime { font-size: .875em; font-variant-numeric: tabular-nums; }
@@ -891,10 +891,10 @@
 
     <!-- 主题选择面板（点击 🎨 弹出） -->
     <div class="theme-panel" id="themePanel" hidden>
+      <div class="theme-panel-title" id="fontScaleTitle"></div>
+      <div class="font-scale-row" id="fontScaleRow"></div>
       <div class="theme-panel-title" id="themePanelTitle"></div>
       <div class="theme-grid" id="themeGrid"></div>
-      <div class="theme-panel-title font-scale-title" id="fontScaleTitle"></div>
-      <div class="font-scale-row" id="fontScaleRow"></div>
     </div>
 
     <!-- 侧边栏：根目录 + 会话（移动端为左侧抽屉） -->
@@ -1374,7 +1374,7 @@
     </div>
   </dialog>
 
-  <script src="trans.js?v=20261215fontscale"></script>
+  <script src="trans.js?v=20261215fontscale2"></script>
   <script src="workspace.js?v=20261029sessionfix"></script>
   <script src="rootwizard.js?v=20261210projlock"></script>
   <script src="health.js?v=20261214agylogin"></script>
@@ -1397,6 +1397,6 @@
   <script src="session-limit.js?v=20261016c"></script>
   <script src="engine-recovery.js?v=20261126agy2"></script>
   <script src="multi-engine.js?v=20261130mobile1"></script>
-  <script src="app.js?v=20261215fontscale"></script>
+  <script src="app.js?v=20261215fontscale2"></script>
 </body>
 </html>
