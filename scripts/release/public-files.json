@@ -105,6 +105,7 @@
     "scripts/release/directory-visibility.test.cjs",
     "scripts/release/task-concurrency.test.cjs",
     "scripts/release/root-template-failure.test.cjs",
+    "projects/claude_hub/backend/test/antigravity_usage.js",
     "projects/claude_hub/backend/test/api_cost.js",
     "projects/claude_hub/backend/test/api_cost_frontend.js",
     "scripts/release/multi-engine.test.cjs",

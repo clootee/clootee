@@ -7108,7 +7108,20 @@ function escapeHtml(s) {
 }
 
 // 本地路径通过 data 属性保留，避免 Windows 盘符被当成不安全的 URL 协议移除。
+function sandboxImagePath(src) {
+  // Some agents save a project-local copy alongside the sandbox output.
+  // Only use that copy. Never expose the host's shared sandbox directory.
+  const match = /^sandbox:\/mnt\/data\/([^/?#]+)$/i.exec(src || '');
+  if (!match) return '';
+  let name;
+  try { name = decodeURIComponent(match[1]); } catch { return ''; }
+  if (/[\\/:?#\x00-\x1f]/.test(name) || !/\.(?:png|jpe?g|gif|webp|bmp|avif)$/i.test(name)) return '';
+  return 'tmp/' + name;
+}
+
 function markdownLocalPath(href) {
+  const image = sandboxImagePath(href);
+  if (image) return image;
   let value = String(href || '').trim();
   if (/^file:\/\//i.test(value)) value = value.replace(/^file:\/\//i, '');
   try { value = decodeURIComponent(value); } catch { /* 保留含字面百分号的路径 */ }
@@ -7298,6 +7311,16 @@ function initMarkdown() {
   if (typeof marked === 'undefined' || typeof DOMPurify === 'undefined') return;
   marked.setOptions({ gfm: true, breaks: true });
   DOMPurify.addHook('beforeSanitizeAttributes', (node) => {
+    if (node.tagName === 'IMG') {
+      node.removeAttribute('data-local-path');
+      const path = sandboxImagePath(node.getAttribute('src'));
+      if (path && activeWorkRootId()) {
+        node.removeAttribute('srcset');
+        node.setAttribute('data-local-path', path);
+        node.setAttribute('src', fmFileUrl(path, false));
+      }
+      return;
+    }
     if (node.tagName !== 'A') return;
     const path = markdownLocalPath(node.getAttribute('href'));
     node.removeAttribute('data-local-path');
@@ -7330,9 +7353,11 @@ function renderMarkdown(el, text) {
     el.onclick = (event) => {
       let link = event.target.closest('a');
       // 消息里直接嵌入的图片（不在链接内）点击后也走同一个预览弹窗。
-      if (!link && event.target.tagName === 'IMG' && el.contains(event.target) && /^https?:/i.test(event.target.getAttribute('src') || '')) {
+      if (!link && event.target.tagName === 'IMG' && el.contains(event.target) &&
+          (event.target.dataset.localPath || /^https?:/i.test(event.target.getAttribute('src') || ''))) {
         link = document.createElement('a');
-        link.setAttribute('href', event.target.getAttribute('src'));
+        if (event.target.dataset.localPath) link.dataset.localPath = event.target.dataset.localPath;
+        else link.setAttribute('href', event.target.getAttribute('src'));
         link.textContent = event.target.getAttribute('alt') || '';
         event.preventDefault();
         event.stopPropagation();
@@ -8601,7 +8626,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}+compact.1`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+compact.2`;
 }
 async function openFolder() {
   const root = currentRoot();
