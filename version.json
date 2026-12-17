@@ -1,10 +1,10 @@
 {
-  "version": "3.1.62",
+  "version": "3.1.63",
   "minVersion": "2.0.0",
   "force": false,
-  "releasedAt": "2026-12-15",
+  "releasedAt": "2026-12-18",
   "notesI18n": {
-    "zh": "支持由服务端下发界面默认值（主题、会话列表模式），多用户子账号首次打开即可使用管理员设定的默认界面。",
-    "en": "Server-provided UI defaults (theme, session list view) so managed accounts open with the admin-chosen layout."
+    "zh": "新增美少女主题「星遥」，支持拖动、动作互动、语音陪伴与静音。",
+    "en": "New Stella theme with a draggable animated companion, Mandarin voice lines and mute control."
   }
 }

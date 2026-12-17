@@ -1,0 +1,50 @@
+body.stella {
+  --bg:#fff7f5; --panel:#fffcfb; --panel2:#f6ebee; --border:#e7d2d9;
+  --text:#422d44; --muted:#806475; --accent:#a03e60; --green:#247357;
+  --yellow:#946216; --red:#b1284b; --gray:#897584; --overlay:rgba(49,25,44,.35);
+  --codebg:#f7eef2; --hover:#f6e5ea; --active:#efd4de;
+}
+body.stella .plog.thinking { color:#834491; }
+body.stella .plog.tool { color:#985226; }
+body.stella .plog.output { color:var(--green); }
+#stellaFx {
+  position:fixed; left:0; top:0; z-index:15; pointer-events:none;
+  width:min(280px,68vw,55vh); aspect-ratio:1; user-select:none;
+  --foot:2.5%; --head:82%;
+}
+#stellaFx[data-pose=rest] { --foot:36%; --head:66%; }
+#stellaFx canvas {
+  position:absolute; inset:0; width:100%; height:100%;
+  filter:drop-shadow(0 2px 2px #44203526);
+}
+#stellaFx::before {
+  content:''; position:absolute; bottom:0; left:32%; width:36%; height:5%;
+  background:radial-gradient(ellipse,#52274240,transparent 70%);
+}
+#stellaFx[data-pose=rest]::before {
+  left:15%; width:81%; height:10%; bottom:33%; border-radius:50%;
+  background:linear-gradient(165deg,#fff2e2,#e7b7c6);
+  box-shadow:inset 0 -3px 0 #b4668455,0 4px 8px #5623461c;
+}
+#stellaFx button { position:absolute; pointer-events:auto; padding:0; border:0; }
+#stellaFx .stella-touch {
+  left:32%; width:36%; bottom:var(--foot); top:calc(100% - var(--head));
+  background:transparent; cursor:grab; touch-action:none;
+}
+#stellaFx[data-pose=rest] .stella-touch { left:20%; width:74%; }
+#stellaFx .stella-touch:active { cursor:grabbing; }
+#stellaFx .stella-sound {
+  right:0; bottom:var(--foot); border-radius:50%; width:30px; height:30px;
+  background:#fffcfb; color:var(--accent); box-shadow:0 1px 6px #61213c33;
+  font-size:17px; line-height:1;
+}
+#stellaFx[data-pose=rest] .stella-sound { bottom:54%; right:2%; }
+#stellaFx .stella-sound:hover { background:var(--active); }
+#stellaFx output {
+  position:absolute; bottom:calc(var(--head) + 6px); left:5%; width:90%;
+  box-sizing:border-box; padding:9px 13px; text-align:center; text-wrap:balance; border-radius:15px 15px 15px 4px;
+  background:#fffdfc; color:#532b41; border:1px solid #eacdd7;
+  font:500 14px/1.55 system-ui,sans-serif; box-shadow:0 4px 14px #5c28421a;
+}
+#stellaFx[data-pose=stretch] output { bottom:100%; }
+#stellaFx [hidden], #stellaFx[hidden] { display:none; }
