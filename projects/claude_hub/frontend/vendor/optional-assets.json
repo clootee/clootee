@@ -1,4 +1,5 @@
 {
+  "stella": ["stella.js?v=3166"],
   "charts": [
     "vendor/echarts.min.js?v=20260820a"
   ],

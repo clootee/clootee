@@ -48,6 +48,129 @@
     if (bag[index] === lastLine) index = (index+1) % bag.length;
     return bag.splice(index, 1)[0];
   }
+  const hairStyles={straight:['长直发','Straight'],waves:['大波浪','Waves'],pony:['高马尾','Ponytail'],twin:['双马尾','Twin tails'],braid:['双麻花辫','Braids']};
+  const prefs={hairStyle:localStorage.getItem('stellaHairStyle'),hair:'#452942',ink:'#301b32',iris:'#fff1ee',outline:0};
+  if(!Object.hasOwn(hairStyles,prefs.hairStyle)) prefs.hairStyle='straight';
+  let hairPicker;
+  // Crown centres in the original 448px atlas cells, before horizontal mirroring.
+  const crowns={
+    "idle": [[224, 121], [225, 121], [226, 121], [225, 121], [224, 121], [222, 121], [221, 121], [222, 121]],
+    "walk": [[220, 121], [219, 122], [217, 123], [217, 125], [216, 128], [216, 126], [216, 123], [216, 121], [216, 121], [216, 122], [216, 123], [216, 125], [217, 128], [220, 125], [221, 123], [221, 121]],
+    "dance": [[224, 121], [221, 121], [218, 121], [216, 121], [214, 122], [212, 122], [211, 122], [210, 122], [210, 122], [210, 122], [211, 122], [212, 122], [214, 121], [216, 121], [219, 121], [221, 121], [224, 121], [227, 121], [230, 121], [232, 121], [234, 122], [236, 122], [237, 122], [237, 123], [238, 122], [237, 122], [236, 122], [235, 122], [233, 122], [230, 121], [228, 121], [225, 121]],
+    "stretch": [[224, 121], [221, 121], [218, 121], [216, 121], [214, 122], [212, 122], [210, 122], [210, 123], [209, 123], [210, 123], [210, 123], [212, 123], [214, 122], [216, 122], [218, 122], [221, 122], [224, 122], [227, 122], [230, 122], [232, 122], [234, 122], [236, 123], [237, 123], [238, 123], [238, 123], [237, 123], [236, 123], [235, 122], [233, 122], [230, 121], [228, 121], [225, 121]],
+    "rest": [[131, 179], [132, 179], [132, 179], [132, 179], [132, 179], [131, 179], [130, 179], [130, 179]]};
+  const hairTracks=new Map();
+  function hairTrack(pose) {
+    if(hairTracks.has(pose)) return hairTracks.get(pose);
+    const roots=crowns[pose], resting=pose==='rest';
+    const total=resting?36:roots.length;
+    const dt={idle:.78,walk:1.13,stretch:3.6,dance:2.2,rest:4.5}[pose]/total;
+    const sample=i=>roots[resting?0:i];
+    // Pre-roll damped links so scrubbing and looping reproduce the same swing.
+    const linkCount=22,angles=new Float64Array(linkCount),speed=new Float64Array(linkCount);
+    const track=[],walk=pose==='walk';
+    for(let k=0;k<total*3;k++) {
+      const i=k%total, [cx,cy]=sample(i), prev=sample((i+total-1)%total);
+      const phase=2*Math.PI*i/total;
+      const wind=walk ? .29 : 0;
+      const sway=resting ? .08 : walk ? .18 : pose==='dance' ? .22 : .11;
+      const drive=wind+sway*Math.sin(phase*(wind?2:1))-
+        clamp((cx-prev[0])/(dt*290),-.42,.42);
+      const steps=Math.ceil(dt*120),step=dt/steps;
+      for(let sub=0;sub<steps;sub++) {
+        for(let j=0;j<linkCount;j++) {
+          const target=.82*(j?angles[j-1]:drive)+.18*drive;
+          speed[j]+=step*(950*(target-angles[j])-46*speed[j]);
+          angles[j]+=step*speed[j];
+        }
+      }
+      if(k>=total*2) track.push({cx,cy,angles:angles.slice()});
+    }
+    hairTracks.set(pose,track);
+    return track;
+  }
+
+  function drawHair(c,root,pose) {
+    if(!root) return;
+    const {cx,cy,angles}=root,style=prefs.hairStyle;
+    const resting=pose==='rest',profile=pose==='walk';
+    const pony=style==='pony',twin=style==='twin',braid=style==='braid';
+    const tied=pony||twin||braid, waves=style==='waves';
+    const length=resting?94:134;
+    c.save();
+    c.translate(cx,cy);
+    c.scale(1.09,1.09);
+    if(resting) c.rotate(-.29);
+    c.lineJoin=c.lineCap='round';
+    function path(points,close=false) {
+      c.beginPath();
+      for(const [x,y] of points) c.lineTo(x,y);
+      if(close) c.closePath();
+    }
+    for(const side of pony?[1]:[-1,1]) {
+      const far=profile && side!==1;
+      const dy=pony?-15:twin?-9:braid?12:1;
+      const dx=side*(pony?13:tied?19:15);
+      const originX=far?6:dx;
+      const originY=dy;
+      const points=[],left=[],right=[],shine=[];
+      let x=originX,y=originY;
+      const count=angles.length;
+      for(let j=0;j<=count;j++) {
+        const t=j/count;
+        const lift=pony?2.12:twin?1.85:braid ? .77:.28;
+        const curve=lift*Math.exp(-t*(pony||twin?5:4));
+        const wave=waves ? .59*Math.sin(14*t+.2):.09*Math.sin(7*t);
+        let angle=angles[Math.min(j,count-1)]*(1+side*.13)*(braid ? .74:1)
+          +side*(curve+wave+.035);
+        if(far) angle=(curve*.53+.28+wave)+angles[Math.min(j,count-1)]*.75;
+        const vx=Math.sin(angle),vy=Math.cos(angle);
+        const radius=(pony?12:twin?9:braid?7:waves?12:9)*(far ? .76:1)*
+          (tied ? .36+.72*Math.min(1,t*6):1)*(1-t**3)*
+          (braid ? .85+.15*Math.cos(t*Math.PI*20):1);
+        const normalX=vy*radius,normalY=-vx*radius;
+        points.push([x,y]);
+        left.push([x-normalX,y-normalY]);
+        right.push([x+normalX,y+normalY]);
+        shine.push([x-normalX*.58,y-normalY*.58]);
+        const step=length*(far ? .85:1)/count;
+        x+=step*vx;
+        y+=step*vy;
+      }
+      path(left.concat(right.slice().reverse()),true);
+      c.strokeStyle=prefs.ink;
+      c.lineWidth=1.6+prefs.outline*1.7;
+      c.stroke();
+      c.fillStyle=prefs.hair;
+      c.fill();
+      path(shine.slice(2,-2));
+      c.lineWidth=1.5;
+      c.strokeStyle='rgba(255,255,255,.42)';
+      c.stroke();
+      c.strokeStyle=prefs.ink;
+      c.lineWidth=.8;
+      c.globalAlpha=.65;
+      if(braid) {
+        for(let j=2;j<count-2;j+=2) {
+          path([left[j],points[j+2],right[j+1]]);
+          c.stroke();
+        }
+      } else {
+        path(points.slice(6,-1));
+        c.stroke();
+      }
+      c.globalAlpha=1;
+      if(tied && !far) {
+        c.beginPath();
+        c.arc(originX,originY,6,0,Math.PI*2);
+        c.fillStyle=prefs.iris;
+        c.fill();
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+
   function place(left, floor) {
     const rest = layer.dataset.pose === 'rest';
     x = clamp(left, 0, innerWidth-size);
@@ -66,6 +189,9 @@
     place(x ?? innerWidth-size-22, foot ?? innerHeight-105);
   }
   function updateLabels() {
+    const zh=T('themeStella').includes('星遥');
+    hairPicker.setAttribute('aria-label',zh?'发型':'Hairstyle');
+    for(const option of hairPicker.options) option.textContent=hairStyles[option.value][zh?0:1];
     touch.title = T('stellaPet');
     touch.setAttribute('aria-label', touch.title);
     sound.title = T(muted ? 'stellaVoice' : 'stellaMute');
@@ -149,6 +275,9 @@
         }
         ctx.setTransform(walking && dir>0 ? -1 : 1,0,0,1,walking && dir>0 ? 448 : 0,0);
         ctx.clearRect(0,0,448,448);
+        const track=hairTrack(name);
+        const index=resting?Math.floor(t/125)%track.length:f;
+        drawHair(ctx,track[index],name);
         ctx.drawImage(img, f%4*448, Math.floor(f/4)*448,448,448,0,0,448,448);
         if (!reduced.matches) frameTimer = setTimeout(draw, resting ? 125 : 60);
       }
@@ -180,6 +309,16 @@
     touch = layer.querySelector('.stella-touch');
     sound = layer.querySelector('.stella-sound');
     bubble = layer.querySelector('output');
+    hairPicker=document.createElement('select');
+    hairPicker.className='stella-hair';
+    for(const key of Object.keys(hairStyles)) hairPicker.add(new Option('',key));
+    hairPicker.value=prefs.hairStyle;
+    hairPicker.onchange=()=>{
+      prefs.hairStyle=hairPicker.value;
+      localStorage.setItem('stellaHairStyle',prefs.hairStyle);
+      if(reduced.matches) rest();
+    };
+    layer.append(hairPicker);
     voice = new Audio();
     voice.volume = .74;
     sound.onclick = () => {

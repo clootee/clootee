@@ -48,3 +48,9 @@ body.stella .plog.output { color:var(--green); }
 }
 #stellaFx[data-pose=stretch] output { bottom:100%; }
 #stellaFx [hidden], #stellaFx[hidden] { display:none; }
+#stellaFx .stella-hair {
+  position:absolute; pointer-events:auto; cursor:pointer; left:0; bottom:var(--foot);
+  font-size:12px; max-width:42%; height:30px; padding:0 5px; border-radius:12px;
+  color:var(--text); background:var(--panel); border:1px solid var(--border);
+}
+#stellaFx[data-pose=rest] .stella-hair { bottom:54%; }

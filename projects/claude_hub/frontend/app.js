@@ -3,7 +3,7 @@
 let optionalAssetsManifest;
 function getOptionalAssets() {
   if (!optionalAssetsManifest) {
-    optionalAssetsManifest = fetch('vendor/optional-assets.json').then(response => {
+    optionalAssetsManifest = fetch('vendor/optional-assets.json?v=3166').then(response => {
       if (!response.ok) throw new Error('Could not load the optional tool list');
       return response.json();
     }).catch(error => { optionalAssetsManifest = null; throw error; });
@@ -654,6 +654,9 @@ function applyTheme() {
   if (window.Bamboo) window.Bamboo.setActive(theme === 'green');
   if (window.Dog) window.Dog.setActive(theme === 'dog');
   if (window.Stella) window.Stella.setActive(theme === 'stella');
+  else if (theme === 'stella') ensureOptionalAsset('stella').then(() => {
+    if (currentTheme() === 'stella') window.Stella.setActive(true);
+  }).catch(error => console.warn('Stella', error));
   if (window.Cat) window.Cat.setActive(theme === 'cat');
   if (window.Rabbit) window.Rabbit.setActive(theme === 'rabbit');
   if (window.Mecha) window.Mecha.setActive(theme === 'mecha');
@@ -8651,7 +8654,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.65`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.66`;
 }
 async function openFolder() {
   const root = currentRoot();

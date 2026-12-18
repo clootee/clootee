@@ -1,10 +1,10 @@
 {
-  "version": "3.1.65",
+  "version": "3.1.66",
   "minVersion": "2.0.0",
   "force": false,
   "releasedAt": "2026-12-18",
   "notesI18n": {
-    "zh": "星遥每隔 10–30 秒随机活动，减少久坐。",
-    "en": "Stella moves every 10–30 seconds and spends less time sitting."
+    "zh": "星遥新增五种柔性发型，可切换双马尾等造型。",
+    "en": "Choose from five animated hairstyles for Stella, including twin tails."
   }
 }
