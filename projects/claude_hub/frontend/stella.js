@@ -100,13 +100,21 @@
     clearTimeout(frameTimer);
     clearTimeout(actionTimer);
   }
-  function rest() { play('rest'); }
+  let standNext = true;
+  function rest() { play('rest', perform, performance.now() + rand(10000,30000)); }
   function perform() {
     if (!running() || drag || reduced.matches) return;
     const trick = ['walk','dance','stretch'][pick(30,33)-30];
-    play('idle', () => play(trick, () => play('idle', rest)));
+    // Count the trick and both transitions toward the next start time.
+    const due = performance.now() + rand(10000,30000);
+    play('idle', () => play(trick, () => {
+      const pose = standNext ? 'idle' : 'rest';
+      standNext = !standNext;
+      if (pose === 'idle') play(pose, perform, due);
+      else play('idle', () => play(pose, perform, due));
+    }));
   }
-  function play(name, next) {
+  function play(name, next, due) {
     freeze();
     if (!running() || drag) return;
     const token = revision;
@@ -132,7 +140,7 @@
       const began = performance.now();
       function draw() {
         const t = performance.now()-began;
-        const phase = Math.min(1, t/duration);
+        const phase = due && !resting ? (t % duration)/duration : Math.min(1, t/duration);
         if (walking) place(start+dir*distance*phase, foot);
         let f = Math.floor(phase*count*(walking ? 3 : name === 'dance' ? 2 : 1)) % count;
         if (resting) {
@@ -145,7 +153,7 @@
         if (!reduced.matches) frameTimer = setTimeout(draw, resting ? 125 : 60);
       }
       draw();
-      if (!reduced.matches) actionTimer = setTimeout(next || perform, duration || rand(16000,34000));
+      if (!reduced.matches) actionTimer = setTimeout(next, due ? Math.max(0, due - began) : duration);
     }).catch(() => {
       images.delete(name);
       if (revision === token) actionTimer = setTimeout(rest, 4000);

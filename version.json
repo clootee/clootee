@@ -1,10 +1,10 @@
 {
-  "version": "3.1.64",
+  "version": "3.1.65",
   "minVersion": "2.0.0",
   "force": false,
   "releasedAt": "2026-12-18",
   "notesI18n": {
-    "zh": "手动停止 Codex 并继续队列时，显示 3 秒倒计时和进度条。",
-    "en": "Show a three-second countdown before continuing the queue after a manual Codex stop."
+    "zh": "星遥每隔 10–30 秒随机活动，减少久坐。",
+    "en": "Stella moves every 10–30 seconds and spends less time sitting."
   }
 }
