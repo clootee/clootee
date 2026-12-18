@@ -1,10 +1,10 @@
 {
-  "version": "3.1.63",
+  "version": "3.1.64",
   "minVersion": "2.0.0",
   "force": false,
   "releasedAt": "2026-12-18",
   "notesI18n": {
-    "zh": "新增美少女主题「星遥」，支持拖动、动作互动、语音陪伴与静音。",
-    "en": "New Stella theme with a draggable animated companion, Mandarin voice lines and mute control."
+    "zh": "手动停止 Codex 并继续队列时，显示 3 秒倒计时和进度条。",
+    "en": "Show a three-second countdown before continuing the queue after a manual Codex stop."
   }
 }

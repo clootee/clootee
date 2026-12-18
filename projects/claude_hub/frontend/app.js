@@ -6538,8 +6538,31 @@ async function stopChoicePause() {
 // 停止当前任务，继续下一个
 async function stopChoiceNext() {
   closeStopChoice();
-  if (!State.sessionId) return;
-  await api('/api/task/stop', { sessionId: State.sessionId });
+  const sessionId = State.sessionId;
+  if (!sessionId) return;
+  const { delayMs } = await api('/api/task/stop', { sessionId });
+  if (!delayMs || State.sessionId !== sessionId) return;
+
+  const row = document.createElement('label');
+  row.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0';
+  const caption = document.createElement('span');
+  const bar = document.createElement('progress');
+  bar.max = delayMs;
+  bar.style.cssText = 'flex:1;min-width:0;height:8px';
+  row.append(caption, bar);
+  $('queueBar').after(row);
+  const start = performance.now();
+  function update() {
+    const elapsed = performance.now() - start;
+    if (State.sessionId !== sessionId || State.session?.paused || elapsed >= delayMs) {
+      row.remove();
+      return;
+    }
+    caption.textContent = T('stopCodexWait') + ' · ' + Math.ceil((delayMs - elapsed) / 1000) + 's';
+    bar.value = elapsed;
+    setTimeout(update, 50);
+  }
+  update();
 }
 async function togglePause() {
   if (!State.session) return;
@@ -8628,7 +8651,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.63`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.64`;
 }
 async function openFolder() {
   const root = currentRoot();

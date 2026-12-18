@@ -350,6 +350,7 @@ const DICT = {
     en: 'Stops the current task and freezes the queue — nothing else runs. A new message you send is treated as a supplement to the paused task: it jumps to the front and runs right away.',
     zh: '停止当前任务并冻结队列——后续任务不再自动执行。你此时发送的新消息会被视为对暂停任务的补充：插入到最前面并立即执行。',
   },
+  stopCodexWait: { en: 'Waiting for Codex to stop', zh: '等待 Codex 停止' },
   stopChoiceNext: { en: 'Stop current, start next', zh: '停止当前，开始下一个' },
   stopChoiceNextDesc: {
     en: 'Stops only the current task and continues with the next queued task.',

@@ -36,6 +36,7 @@ export class TaskQueueStruct {
   static removeSession(sessionId: string): void {
     const session = SessionManager.getRuntimeSession(sessionId);
     this.pauseFlow(session.id);
+    this._stopping.delete(session.id);
     SessionManager.removeSession(session.id);
   }
 
@@ -103,6 +104,7 @@ export class TaskQueueStruct {
   // 暂定（held）的 pending 任务始终被跳过，保留在队列中等待恢复
   // 全局并发上限：达到设置值后暂停会话；调大上限或手动继续后再尝试派发。
   static _tick(sessionId: string): void {
+    if (this._stopping.has(sessionId)) return;
     const session = SessionManager.getSession(sessionId);
     if (this._isRunning(sessionId) || session.concurrencyPaused) return;
     const next = session.tasks.find(
@@ -323,13 +325,33 @@ export class TaskQueueStruct {
   }
 
   // ── 调度骨架：stopCurrent ──────────────────────────────────────────
-  // 停止当前任务并跳到下一个：杀进程(若有句柄) → 标记 stopped → 调度下一个
-  static stopCurrent(sessionId: string): void {
+  // Codex may still own the thread after kill(). Gate all dispatch paths,
+  // including enqueue, resume and unhold, until the grace period ends.
+  private static _stopping = new Map<string, NodeJS.Timeout>();
+
+  static stopCurrent(sessionId: string): number {
     const taskId = this._currentRunningTaskId(sessionId);
-    if (!taskId) return;
+    if (!taskId) return 0;
+    const session = SessionManager.getSession(sessionId);
     this._killHandle(sessionId, taskId);
     this._finishTask(sessionId, taskId, 'stopped');
+    if (session.engine === 'codex' && !session.paused &&
+        session.tasks.some(t => t.status === 'pending')) {
+      const delayMs = 3000;
+      const timer = setTimeout(() => {
+        if (this._stopping.get(sessionId) !== timer) return;
+        this._stopping.delete(sessionId);
+        try {
+          this._tick(sessionId);
+        } catch (e) {
+          Logger.warn('TaskQueue', `stopCurrent: cannot dispatch session=${sessionId}`, e);
+        }
+      }, delayMs);
+      this._stopping.set(sessionId, timer);
+      return delayMs;
+    }
     this._tick(sessionId);
+    return 0;
   }
 
   // ── 调度骨架：pauseFlow ────────────────────────────────────────────

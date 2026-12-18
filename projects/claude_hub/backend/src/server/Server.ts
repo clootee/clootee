@@ -996,8 +996,11 @@ export class Server {
     );
     app.post('/api/task/stop', (req, res) =>
       this._wrap(res, 'task.stop', () => {
-        MultiEngine.runForGroup(req.body.sessionId, id => TaskQueue.stopCurrent(id));
-        return { ok: true };
+        let delayMs = 0;
+        MultiEngine.runForGroup(req.body.sessionId, id => {
+          delayMs = Math.max(delayMs, TaskQueue.stopCurrent(id));
+        });
+        return { ok: true, delayMs };
       }),
     );
     app.post('/api/flow/pause', (req, res) =>
