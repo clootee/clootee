@@ -3,7 +3,7 @@
 let optionalAssetsManifest;
 function getOptionalAssets() {
   if (!optionalAssetsManifest) {
-    optionalAssetsManifest = fetch('vendor/optional-assets.json?v=3166').then(response => {
+    optionalAssetsManifest = fetch('vendor/optional-assets.json?v=3167').then(response => {
       if (!response.ok) throw new Error('Could not load the optional tool list');
       return response.json();
     }).catch(error => { optionalAssetsManifest = null; throw error; });
@@ -8654,7 +8654,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.66`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.67`;
 }
 async function openFolder() {
   const root = currentRoot();

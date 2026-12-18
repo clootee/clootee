@@ -1,10 +1,10 @@
 {
-  "version": "3.1.66",
+  "version": "3.1.67",
   "minVersion": "2.0.0",
   "force": false,
   "releasedAt": "2026-12-18",
   "notesI18n": {
-    "zh": "星遥新增五种柔性发型，可切换双马尾等造型。",
-    "en": "Choose from five animated hairstyles for Stella, including twin tails."
+    "zh": "星遥的五种发型改为逐个重新建模渲染：长直发、大波浪、高马尾、双马尾、双麻花辫各自是完整的独立造型。",
+    "en": "Stella's five hairstyles are now fully re-modelled renders: straight, waves, high ponytail, twin tails and twin braids."
   }
 }
