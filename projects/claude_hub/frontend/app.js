@@ -8651,7 +8651,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.64`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.65`;
 }
 async function openFolder() {
   const root = currentRoot();
