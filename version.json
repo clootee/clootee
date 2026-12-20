@@ -1,10 +1,10 @@
 {
-  "version": "3.1.71",
+  "version": "3.1.72",
   "minVersion": "2.0.0",
   "force": false,
   "releasedAt": "2026-12-20",
   "notesI18n": {
-    "zh": "复制会话编号时统一带上 clootee_ 前缀，便于在其他地方识别和引用。",
-    "en": "Copied session IDs now carry a clootee_ prefix so they are easy to recognise elsewhere."
+    "zh": "美少女主题星遥定版：设置里只需在三位固定形象（墨发长裙、褐发水手服、金发瑜伽装）之间切换；她大约每十秒随机做一个动作，包括坐下和躺下；修正站立时手臂穿过身体的问题。主题动画改为选用时才加载。",
+    "en": "Stella theme finalised: the settings now simply switch between three fixed looks (black-haired dress, brown-haired sailor, blonde yoga). She performs a random action about every ten seconds, including sitting and lying down, and her standing arms no longer clip through her body. Animated themes now load only when selected."
   }
 }

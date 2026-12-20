@@ -3,7 +3,7 @@
 let optionalAssetsManifest;
 function getOptionalAssets() {
   if (!optionalAssetsManifest) {
-    optionalAssetsManifest = fetch('vendor/optional-assets.json?v=3167').then(response => {
+    optionalAssetsManifest = fetch('vendor/optional-assets.json?v=3172').then(response => {
       if (!response.ok) throw new Error('Could not load the optional tool list');
       return response.json();
     }).catch(error => { optionalAssetsManifest = null; throw error; });
@@ -11,11 +11,12 @@ function getOptionalAssets() {
   return optionalAssetsManifest;
 }
 const _optionalLoads = Object.create(null);
-function _loadOptionalScript(src) {
+function _loadOptionalFile(src) {
   return new Promise((resolve, reject) => {
-    const el = document.createElement('script');
-    el.src = src;
-    el.async = false;
+    const css = src.split('?')[0].endsWith('.css');
+    const el = document.createElement(css ? 'link' : 'script');
+    if (css) { el.rel = 'stylesheet'; el.href = src; }
+    else { el.src = src; el.async = false; }
     el.onload = () => resolve();
     el.onerror = () => { el.remove(); reject(new Error('Failed to load ' + src)); };
     document.head.appendChild(el);
@@ -31,7 +32,7 @@ async function ensureOptionalAsset(group, element) {
     if (files) {
       if (!_optionalLoads[group]) {
         _optionalLoads[group] = (async () => {
-          for (const src of files) await _loadOptionalScript(src);
+          for (const src of files) await _loadOptionalFile(src);
         })().catch((error) => { delete _optionalLoads[group]; throw error; });
       }
       await _optionalLoads[group];
@@ -606,7 +607,7 @@ const THEMES = [
   { id: 'ocean', name: () => T('themeOcean'), sw: ['#0a1a2f', '#38bdf8', '#dce8f5'], anim: true },
   { id: 'pink', name: () => T('themePink'), sw: ['#fff0f6', '#ec4899', '#5a2a42'] },
   { id: 'green', name: () => T('themeGreen'), sw: ['#f0f7ee', '#3fa34d', '#22331c'], anim: true },
-  { id: 'stella', name: () => T('themeStella'), sw: ['#fff7f5', '#a03e60', '#422d44'], anim: true },
+  { id: 'stella', name: () => T('themeStella'), sw: ['#e8f5ff', '#75c3f5', '#096da9'], anim: true },
   { id: 'dog', name: () => T('themeDog'), sw: ['#f7f3ee', '#956849', '#48392f'], anim: true },
   { id: 'cat', name: () => T('themeCat'), sw: ['#fdf6ec', '#e08a3c', '#4a3928'], anim: true },
   { id: 'galaxy', name: () => T('themeGalaxy'), sw: ['#05070f', '#3b82f6', '#f2f6ff'], anim: true },
@@ -621,6 +622,21 @@ const THEMES = [
 ];
 // 浅底主题集合（编辑器用 CodeMirror default，其余用 material-darker）
 const LIGHT_THEMES = ['light', 'pink', 'green', 'stella', 'dog', 'cat', 'winter', 'rabbit'];
+const themeEffects = {
+  galaxy: 'Galaxy',
+  cyber: 'Cyber',
+  rain: 'Rain',
+  sea: 'Sea',
+  aurora: 'Aurora',
+  winter: 'Winter',
+  ocean: 'Ocean',
+  green: 'Bamboo',
+  dog: 'Dog',
+  stella: 'Stella',
+  cat: 'Cat',
+  rabbit: 'Rabbit',
+  mecha: 'Mecha',
+};
 function currentTheme() {
   const t = localStorage.getItem('theme') || 'dark';
   return THEMES.some((x) => x.id === t) ? t : 'dark';
@@ -637,23 +653,14 @@ function applyTheme() {
   document.body.classList.add(theme);
   // 同步 CodeMirror 主题（编辑器若已创建）
   if (typeof Editor !== 'undefined' && Editor.cm) Editor.cm.setOption('theme', cmTheme());
-  // 银河系动态星空 / 赛博朋克合成波场景：仅对应主题时激活 canvas 动画
-  if (window.Galaxy) window.Galaxy.setActive(theme === 'galaxy');
-  if (window.Cyber) window.Cyber.setActive(theme === 'cyber');
-  if (window.Rain) window.Rain.setActive(theme === 'rain');
-  if (window.Sea) window.Sea.setActive(theme === 'sea');
-  if (window.Aurora) window.Aurora.setActive(theme === 'aurora');
-  if (window.Winter) window.Winter.setActive(theme === 'winter');
-  if (window.Ocean) window.Ocean.setActive(theme === 'ocean');
-  if (window.Bamboo) window.Bamboo.setActive(theme === 'green');
-  if (window.Dog) window.Dog.setActive(theme === 'dog');
-  if (window.Stella) window.Stella.setActive(theme === 'stella');
-  else if (theme === 'stella') ensureOptionalAsset('stella').then(() => {
-    if (currentTheme() === 'stella') window.Stella.setActive(true);
-  }).catch(error => console.warn('Stella', error));
-  if (window.Cat) window.Cat.setActive(theme === 'cat');
-  if (window.Rabbit) window.Rabbit.setActive(theme === 'rabbit');
-  if (window.Mecha) window.Mecha.setActive(theme === 'mecha');
+  for (const [id, effect] of Object.entries(themeEffects)) {
+    if (window[effect]) window[effect].setActive(theme === id);
+    else if (theme === id) {
+      ensureOptionalAsset(id).then(() => {
+        if (currentTheme() === id) window[effect].setActive(true);
+      }).catch(error => console.error('Theme load failed', id, error));
+    }
+  }
 }
 function pickTheme(id) {
   if (!THEMES.some(t => t.id === id)) return;
@@ -916,6 +923,7 @@ function logout() {
 // ── 根目录 ──
 async function loadRoots(refreshSessions = true) {
   State.roots = await api('/api/root/list');
+  window.Stella?.syncLook?.();
   await refreshRootRecency();
   const sel = $('rootSelect');
   sel.innerHTML = '';
@@ -4195,6 +4203,12 @@ function addMessageEl(m) {
 
 // 复制文本到剪贴板（优先 Clipboard API，非安全上下文回退 execCommand），并在按钮上短暂反馈
 // restore：反馈结束后按钮恢复的文本（默认 📋）
+// 对外提供的会话编号统一带 clootee_ 前缀（已带则不重复加）
+function publicSessionId(id) {
+  const v = String(id || '');
+  return !v || v.startsWith('clootee_') ? v : `clootee_${v}`;
+}
+
 async function copyText(text, btn, restore = '📋') {
   let ok = false;
   try {
@@ -4203,12 +4217,6 @@ async function copyText(text, btn, restore = '📋') {
   } catch {
     try {
       const ta = document.createElement('textarea');
-// 对外提供的会话编号统一带 clootee_ 前缀（已带则不重复加）
-function publicSessionId(id) {
-  const v = String(id || '');
-  return !v || v.startsWith('clootee_') ? v : `clootee_${v}`;
-}
-
       ta.value = text;
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
@@ -5983,9 +5991,10 @@ function closeTrace() {
 // 与 trOverlay 不同：这里按传入的 sessionId 取数，不依赖当前打开的会话。
 const Stats = { sid: '', title: '', charts: [], charChart: null };
 // 阶段元数据：key 对应后端 TracePhaseBreakdown 字段，label 走 i18n，color 固定配色
+function thinkingColor() { return currentTheme() === 'stella' ? '#399ed6' : '#8b5cf6'; }
 const STAT_PHASES = [
   { key: 'ttft', tk: 'phTtft', color: '#f59e0b' },
-  { key: 'think', tk: 'phThink', color: '#8b5cf6' },
+  { key: 'think', tk: 'phThink', get color() { return thinkingColor(); } },
   { key: 'genTool', tk: 'phGenTool', color: '#2563eb' },
   { key: 'genText', tk: 'phGenText', color: '#06b6d4' },
   { key: 'toolExec', tk: 'phToolExec', color: '#16a34a' },
@@ -6174,7 +6183,7 @@ async function _renderCharChart(stats, intervalMinutes) {
     xAxis: { type: 'category', data: rows.map((row) => formatTime(row.startTs)), axisLabel: { color: cText }, axisLine: { lineStyle: { color: cBorder } } },
     yAxis: { type: 'value', axisLabel: { color: cText, formatter: (value) => fmtNum(value) }, splitLine: { lineStyle: { color: cBorder, opacity: 0.4 } } },
     series: [
-      { name: T('statsCharsThinking'), type: 'bar', stack: 'chars', data: rows.map((row) => row.thinkingChars), itemStyle: { color: '#8b5cf6' }, barMaxWidth: 42 },
+      { name: T('statsCharsThinking'), type: 'bar', stack: 'chars', data: rows.map((row) => row.thinkingChars), itemStyle: { color: thinkingColor() }, barMaxWidth: 42 },
       { name: T('statsCharsText'), type: 'bar', stack: 'chars', data: rows.map((row) => row.textChars), itemStyle: { color: '#06b6d4' }, barMaxWidth: 42 },
     ],
   });
@@ -7566,7 +7575,7 @@ function chartCardEl(chart) {
   return card;
 }
 
-const _CHART_PALETTE = ['#2563eb', '#16a34a', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16'];
+const chartPalette = () => ['#2563eb', '#16a34a', '#f59e0b', '#ef4444', thinkingColor(), '#06b6d4', '#ec4899', '#84cc16'];
 async function renderChart(el, chart, xKey, yKey) {
   if (!el.isConnected) return;
   if (!await ensureOptionalAsset('charts', el) || !el.isConnected || typeof echarts === 'undefined') return;
@@ -7583,7 +7592,7 @@ async function renderChart(el, chart, xKey, yKey) {
     axisLine: { lineStyle: { color: cBorder } }, splitLine: { lineStyle: { color: cBorder, opacity: 0.4 } },
   };
   const common = {
-    backgroundColor: 'transparent', color: _CHART_PALETTE, textStyle: { color: cText },
+    backgroundColor: 'transparent', color: chartPalette(), textStyle: { color: cText },
     title: { text: chart.title, left: 'center', top: 8, textStyle: { fontSize: 14, color: cText } },
     tooltip: { trigger: chart.type === 'pie' ? 'item' : 'axis' },
     grid: { left: 48, right: 24, bottom: 56, top: 48, containLabel: true },
@@ -8724,7 +8733,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.71`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.72`;
 }
 async function openFolder() {
   const root = currentRoot();

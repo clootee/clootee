@@ -1,5 +1,4 @@
 {
-  "stella": ["stella.js?v=3167"],
   "charts": [
     "vendor/echarts.min.js?v=20260820a"
   ],
@@ -32,5 +31,46 @@
     "vendor/cm/mode/sass/sass.min.js",
     "vendor/cm/mode/dart/dart.min.js",
     "vendor/cm/mode/swift/swift.min.js"
+  ],
+  "galaxy": [
+    "galaxy.js?v=20260801p"
+  ],
+  "cyber": [
+    "cyber.js?v=20260801z1"
+  ],
+  "rain": [
+    "rain.js?v=20260801i"
+  ],
+  "sea": [
+    "sea.js?v=20260802c"
+  ],
+  "aurora": [
+    "aurora.js?v=20260801i"
+  ],
+  "winter": [
+    "winter.js?v=20260801x"
+  ],
+  "ocean": [
+    "ocean.js?v=20260801i"
+  ],
+  "green": [
+    "bamboo.js?v=20260801j"
+  ],
+  "dog": [
+    "dog.css?v=20261110d",
+    "dog.js?v=20261110d"
+  ],
+  "stella": [
+    "stella.css?v=3172",
+    "stella.js?v=3172"
+  ],
+  "cat": [
+    "cat.js?v=20260801q"
+  ],
+  "rabbit": [
+    "rabbit.js?v=20260801z"
+  ],
+  "mecha": [
+    "mecha.js?v=20260802a"
   ]
 }

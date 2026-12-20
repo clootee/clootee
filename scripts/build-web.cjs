@@ -62,7 +62,13 @@ function buildWeb(root, output, cdn = '') {
     manifest.files[filename] = { sha256, bytes: bytes.length, gzipBytes: compressed.length, type: extension };
     return { file: filename, sha256, type: extension };
   }
-  for (const [group, files] of Object.entries(groups)) manifest.groups[group] = [bundle(group, 'js', files)];
+  for (const [group, files] of Object.entries(groups)) {
+    manifest.groups[group] = [];
+    for (const type of ['css', 'js']) {
+      const matched = files.filter(file => file.endsWith('.' + type));
+      if (matched.length) manifest.groups[group].push(bundle(group, type, matched));
+    }
+  }
   manifest.groups.core.unshift(bundle('styles', 'css', styles.filter(x => !x.startsWith('vendor/cm/'))));
   manifest.groups.editor.unshift(bundle('editor', 'css', styles.filter(x => x.startsWith('vendor/cm/'))));
 

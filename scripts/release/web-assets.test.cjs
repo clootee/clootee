@@ -32,6 +32,9 @@ test('built frontend serves compressed immutable bundles and keeps source/API fa
     assert.equal(stats.initialFiles, 2);
     assert.ok(stats.initialGzipBytes < 350000);
     const manifest = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json')));
+    assert.deepEqual(manifest.groups.stella.map(item => item.type), ['css', 'js']);
+    const core = fs.readFileSync(path.join(out, 'static', manifest.groups.core.find(item => item.type === 'js').file), 'utf8');
+    assert.doesNotMatch(core, /window\.Stella\s*=/);
     for (const [name, meta] of Object.entries(manifest.files)) {
       const bytes = fs.readFileSync(path.join(out, 'static', name));
       assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), meta.sha256);

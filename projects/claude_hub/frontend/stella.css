@@ -1,56 +1,81 @@
 body.stella {
-  --bg:#fff7f5; --panel:#fffcfb; --panel2:#f6ebee; --border:#e7d2d9;
-  --text:#422d44; --muted:#806475; --accent:#a03e60; --green:#247357;
-  --yellow:#946216; --red:#b1284b; --gray:#897584; --overlay:rgba(49,25,44,.35);
-  --codebg:#f7eef2; --hover:#f6e5ea; --active:#efd4de;
+  --bg:#e8f5ff; --panel:#f7fcff; --panel2:#deeffd; --border:#bbd9ed;
+  --text:#173954; --muted:#48677f; --accent:#096da9; --green:#16714e;
+  --yellow:#8b5708; --red:#b52d35; --gray:#516e83; --overlay:rgba(14,51,80,.35);
+  --codebg:#e2f2ff; --hover:#d2ecff; --active:#bde3ff;
+  --sky-shadow:#184f7829; --sky-ring:#70bbed;
+  accent-color:var(--accent);
 }
-body.stella .plog.thinking { color:#834491; }
-body.stella .plog.tool { color:#985226; }
+body.stella .plog.thinking, body.stella .tr-ev.k-thinking .tr-k { color:var(--accent); }
+body.stella .plog.tool { color:#28607a; }
 body.stella .plog.output { color:var(--green); }
+body.stella .session-item .src-badge.src-sdk {
+  background:var(--panel2); color:var(--accent); border-color:var(--border);
+}
+body.stella .login-install-button {
+  background:linear-gradient(120deg,#1679ae,#075b91);
+  box-shadow:0 6px 20px var(--sky-shadow);
+}
 #stellaFx {
   position:fixed; left:0; top:0; z-index:15; pointer-events:none;
   width:min(280px,68vw,55vh); aspect-ratio:1; user-select:none;
   --foot:2.5%; --head:82%;
 }
-#stellaFx[data-pose=rest] { --foot:36%; --head:66%; }
 #stellaFx canvas {
   position:absolute; inset:0; width:100%; height:100%;
-  filter:drop-shadow(0 2px 2px #44203526);
+  filter:drop-shadow(0 2px 2px var(--sky-shadow));
 }
 #stellaFx::before {
   content:''; position:absolute; bottom:0; left:32%; width:36%; height:5%;
-  background:radial-gradient(ellipse,#52274240,transparent 70%);
-}
-#stellaFx[data-pose=rest]::before {
-  left:15%; width:81%; height:10%; bottom:33%; border-radius:50%;
-  background:linear-gradient(165deg,#fff2e2,#e7b7c6);
-  box-shadow:inset 0 -3px 0 #b4668455,0 4px 8px #5623461c;
+  background:radial-gradient(ellipse,#19577d38,transparent 70%);
 }
 #stellaFx button { position:absolute; pointer-events:auto; padding:0; border:0; }
 #stellaFx .stella-touch {
   left:32%; width:36%; bottom:var(--foot); top:calc(100% - var(--head));
   background:transparent; cursor:grab; touch-action:none;
 }
-#stellaFx[data-pose=rest] .stella-touch { left:20%; width:74%; }
 #stellaFx .stella-touch:active { cursor:grabbing; }
-#stellaFx .stella-sound {
-  right:0; bottom:var(--foot); border-radius:50%; width:30px; height:30px;
-  background:#fffcfb; color:var(--accent); box-shadow:0 1px 6px #61213c33;
-  font-size:17px; line-height:1;
-}
-#stellaFx[data-pose=rest] .stella-sound { bottom:54%; right:2%; }
-#stellaFx .stella-sound:hover { background:var(--active); }
-#stellaFx output {
-  position:absolute; bottom:calc(var(--head) + 6px); left:5%; width:90%;
-  box-sizing:border-box; padding:9px 13px; text-align:center; text-wrap:balance; border-radius:15px 15px 15px 4px;
-  background:#fffdfc; color:#532b41; border:1px solid #eacdd7;
-  font:500 14px/1.55 system-ui,sans-serif; box-shadow:0 4px 14px #5c28421a;
-}
-#stellaFx[data-pose=stretch] output { bottom:100%; }
+#stellaFx:is([data-pose=rest],[data-pose=away],[data-pose=back]) { --foot:39%; --head:59%; }
+#stellaFx:is([data-pose=rest],[data-pose=away],[data-pose=back])::before { bottom:36.5%; left:12%; width:82%; }
+#stellaFx:is([data-pose=rest],[data-pose=away],[data-pose=back]) .stella-touch { left:12%; width:82%; }
 #stellaFx [hidden], #stellaFx[hidden] { display:none; }
-#stellaFx .stella-hair {
-  position:absolute; pointer-events:auto; cursor:pointer; left:0; bottom:var(--foot);
-  font-size:12px; max-width:42%; height:30px; padding:0 5px; border-radius:12px;
-  color:var(--text); background:var(--panel); border:1px solid var(--border);
+#stellaFx .stella-gear {
+  right:0; bottom:calc(var(--foot) + 38px); width:32px; height:32px; border-radius:50%;
+  font:21px/1 system-ui; color:var(--accent); background:var(--panel); box-shadow:0 1px 6px var(--sky-shadow);
 }
-#stellaFx[data-pose=rest] .stella-hair { bottom:54%; }
+#stellaFx:is([data-pose=floor],[data-pose=rear]) { --head:44%; }
+#stellaFx[data-pose=floor] .stella-touch { left:14%; width:62%; clip-path:polygon(0 73%,45% 57%,53% 0,86% 0,100% 100%,0 100%); }
+#stellaFx[data-pose=floor] .stella-gear { right:6%; }
+#stellaFx[data-pose=rear] .stella-touch { left:22%; width:66%; clip-path:polygon(0 100%,18% 0,46% 0,54% 56%,100% 78%,100% 100%); }
+#stellaFx[data-pose=rear] .stella-gear { right:4%; }
+#stellaFx[data-pose=read] { --head:62%; }
+#stellaFx[data-away] button { visibility:hidden; }
+#stellaLook {
+  position:fixed; inset:0; margin:auto; width:min(420px,94vw); height:fit-content;
+  max-height:94dvh; padding:16px; border:1px solid var(--border); border-radius:22px;
+  background:var(--panel); color:var(--text); font:14px/1.4 system-ui,sans-serif;
+  box-sizing:border-box; box-shadow:0 14px 64px var(--sky-shadow); overflow:auto;
+  overscroll-behavior:contain;
+}
+#stellaLook::backdrop { background:var(--overlay); }
+#stellaLook header { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:36px; }
+#stellaLook strong { font-size:17px; }
+#stellaLook [data-close] {
+  min-width:36px; min-height:36px; border:none; border-radius:11px; background:none;
+  color:inherit; font:22px/1 system-ui; cursor:pointer;
+}
+#stellaLook [data-close]:hover { background:var(--hover); }
+#stellaLook .stella-picks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:10px; }
+#stellaLook .stella-picks button {
+  display:flex; flex-direction:column; align-items:center; gap:6px; padding:8px 4px;
+  font:13px/1.2 system-ui,sans-serif; color:inherit; cursor:pointer;
+  border:2px solid var(--border); border-radius:14px;
+  background:radial-gradient(ellipse at 50% 35%,#ffffff 8%,#e3f4ff 60%,#c7e7ff);
+}
+#stellaLook .stella-picks button:hover { border-color:var(--accent); }
+#stellaLook .stella-picks button[aria-checked=true] { border-color:var(--accent); box-shadow:0 0 0 2px var(--sky-ring); }
+#stellaLook .stella-picks img { width:100%; height:min(200px,34dvh); object-fit:contain; pointer-events:none; }
+@media (pointer:coarse) {
+  #stellaFx :is(.stella-sound,.stella-gear)::after { content:''; position:absolute; inset:-4px; }
+  #stellaLook [data-close] { min-width:44px; min-height:44px; }
+}
