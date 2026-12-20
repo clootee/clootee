@@ -8647,7 +8647,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.67`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.69`;
 }
 async function openFolder() {
   const root = currentRoot();
@@ -9315,7 +9315,7 @@ function applyEnginePaneText() {
   if (login && !login.hidden && Health.loginBox === login) paintClaudeLogin();
 }
 // 服务商下拉的选项文字：原版按引擎分两种说法，MiniMax 在 claude 侧带「推荐」后缀
-function providerOptionText(engine, id) {
+function providerOptionText(engine, id, fallback) {
   if (engine === 'antigravity' && id === 'official') return T('agyLocalProfile');
   if (id === 'official') return T(engine === 'claude' ? 'pvOfficialClaude' : 'pvOfficialCodex');
   // 「官方 API」与「原版订阅」是同一家的两条路：下拉里必须一眼看出这条要填 Key、按量付费
@@ -9323,7 +9323,7 @@ function providerOptionText(engine, id) {
   if (id === 'anthropic' && engine === 'claude') return T('pvAnthropic') + T('pvApiTag');
   if (id === 'openai' && engine === 'codex') return T('pvOpenai') + T('pvApiTag');
   if (id === 'minimax' && engine === 'claude') return T('pvMinimax') + T('pvMinimaxTag');
-  return providerLabel(id);
+  return providerDisplayName(id, fallback);
 }
 
 // ── 引擎块的「未保存」状态 ──
@@ -9912,8 +9912,9 @@ function modelOptionText(o) {
 // ── 模型这一栏：预设服务商用下拉；自定义服务商可直接手填 ──
 // 自定义端点的模型列表未必拉得到（很多兼容网关没有 /models），所以那种情况必须允许自己写模型 id；
 // 拉到的候选转成 datalist，输入时作为提示出现，两种方式共用同一个「当前模型」值。
+// Claude Code / Codex 不管列表拉没拉到、是不是原版，都允许直接手填（留空 = 自动）。
 function modelIsFree(engine) {
-  return providerUi(engine).select.value !== 'official';
+  return engine !== 'antigravity' || providerUi(engine).select.value !== 'official';
 }
 function modelValue(engine) {
   const u = providerUi(engine);
@@ -9924,11 +9925,9 @@ function syncModelControls(engine) {
   // 原版订阅的下拉永远显示：至少有「自动」，Claude 还有 opus/sonnet/haiku/fable 别名，
   // 候选目录没拉到 / 已选模型不在目录里，都不能让用户连选择框都看不到。
   const free = modelIsFree(engine);
-  const empty = free && engine !== 'antigravity' && !u.modelList.options.length && !modelValue(engine);
-  u.model.hidden = empty || free;
-  u.modelInput.hidden = empty || !free;
-  u.modelHint.hidden = empty || !free;
-  u.modelBox.querySelector('.multi-engine-model-head label').hidden = empty;
+  u.model.hidden = free;
+  u.modelInput.hidden = !free;
+  u.modelHint.hidden = !free;
 }
 function setModelValue(engine, model) {
   const u = providerUi(engine);
@@ -10064,12 +10063,170 @@ async function detectAvailableModels(engine) {
   }
 }
 
+// ── 服务商排序与可搜索下拉（设置、首次安装、多引擎会话设置共用同一份）──
+// 顺序：Clootee → 原版 → 官方 API → 自定义 → 国内厂商（MiniMax、腾讯…）→ 其他海外目录。
+const PROVIDER_TOP = ['clootee', 'official', 'anthropic', 'openai', 'gemini', 'custom'];
+const PROVIDER_CN = {
+  minimax: 'MiniMax', deepseek: 'DeepSeek',
+  tencent: '腾讯云 LKEAP', 'tencent-coding-plan': '腾讯云 Coding Plan', 'tencent-token-plan': '腾讯云 Token Plan', 'tencent-tokenhub': '腾讯云 TokenHub',
+  kimi: 'Kimi 开放平台', kimicode: 'Kimi Code', 'moonshotai-cn': '月之暗面（中国）', 'kimi-code-plan-cn': 'Kimi For Coding（kimi.com）',
+  zhipuai: '智谱 GLM', 'zhipuai-coding-plan': '智谱 GLM Coding Plan',
+  'alibaba-cn': '阿里云百炼（中国）', 'alibaba-coding-plan-cn': '阿里云百炼 Coding Plan（中国）', 'alibaba-token-plan-cn': '阿里云百炼 Token Plan（中国）',
+  volcengine: '火山方舟', 'volcengine-coding-plan': '火山方舟 Coding Plan',
+  xiaomi: '小米 MiMo', 'xiaomi-token-plan-cn': '小米 MiMo Token Plan（中国）',
+  stepfun: '阶跃星辰', 'stepfun-step-plan': '阶跃星辰 Step Plan',
+  'siliconflow-cn': '硅基流动', modelscope: '魔搭 ModelScope', sensenova: '商汤日日新', bailing: '蚂蚁百灵',
+  longcat: '美团 LongCat', iflowcn: '心流 iFlow', 'qiniu-ai': '七牛云', moark: '模力方舟', drun: 'D.Run',
+  'scnet-token-plan': '中科曙光 SCNet', 'kuae-cloud-coding-plan': '摩尔线程夸娥云', '302ai': '302.AI', jiekou: '接口 AI',
+};
+const PROVIDER_CN_ORDER = Object.keys(PROVIDER_CN);
+function providerRank(id, index) {
+  const top = PROVIDER_TOP.indexOf(id);
+  if (top >= 0) return top;
+  const cn = PROVIDER_CN_ORDER.indexOf(id);
+  return cn >= 0 ? 100 + cn : 1000 + index;
+}
+function sortProviders(list) {
+  return (list || []).map((p, i) => [p, providerRank(p.id, i)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+}
+function providerGroup(id) {
+  if (PROVIDER_TOP.includes(id)) return 'top';
+  return PROVIDER_CN[id] ? 'cn' : 'intl';
+}
+// 国内厂商在中文界面显示中文名；英文界面仍用目录里的英文名
+function providerDisplayName(id, fallback) {
+  if (!PROVIDER_LABEL_KEY[id] && PROVIDER_CN[id] && currentLang() === 'zh') return PROVIDER_CN[id];
+  return providerLabel(id, fallback);
+}
+
+// 给原生 <select> 套一层可搜索下拉：select 仍是唯一数据源（value / change 事件照旧），
+// 只是隐藏起来，改由按钮 + 带搜索框的面板来选。代码里直接给 select.value 赋值也会同步按钮文字。
+function mountProviderPicker(select) {
+  if (!select || select._picker) return select && select._picker;
+  const wrap = document.createElement('div');
+  wrap.className = 'pv-pick';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'pv-pick-btn sx-input';
+  btn.setAttribute('aria-haspopup', 'listbox');
+  btn.setAttribute('aria-expanded', 'false');
+  const panel = document.createElement('div');
+  panel.className = 'pv-pick-panel';
+  panel.hidden = true;
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.className = 'pv-pick-search';
+  search.autocomplete = 'off';
+  search.spellcheck = false;
+  const list = document.createElement('div');
+  list.className = 'pv-pick-list';
+  list.setAttribute('role', 'listbox');
+  panel.append(search, list);
+  select.after(wrap);
+  wrap.append(select, btn, panel);
+  select.hidden = true;
+  let active = -1;
+
+  const refresh = () => {
+    const o = select.options[select.selectedIndex];
+    btn.textContent = o ? o.textContent : T('pvPickNone');
+    btn.disabled = select.disabled;
+  };
+  const items = () => [...list.querySelectorAll('.pv-pick-item')];
+  const highlight = (i) => {
+    const all = items();
+    active = Math.max(0, Math.min(i, all.length - 1));
+    all.forEach((el, n) => el.classList.toggle('active', n === active));
+    if (all[active]) all[active].scrollIntoView({ block: 'nearest' });
+  };
+  const render = () => {
+    const q = search.value.trim().toLowerCase();
+    list.innerHTML = '';
+    let group = '';
+    for (const o of select.options) {
+      const hay = `${o.value} ${o.textContent} ${PROVIDER_CN[o.value] || ''} ${(EngineProviderCatalog.find(p => p.id === o.value) || {}).label || ''}`.toLowerCase();
+      if (q && !hay.includes(q)) continue;
+      const g = providerGroup(o.value);
+      if (!q && g !== group) {
+        group = g;
+        if (g !== 'top') {
+          const h = document.createElement('div');
+          h.className = 'pv-pick-group';
+          h.textContent = T(g === 'cn' ? 'pvGroupCn' : 'pvGroupIntl');
+          list.appendChild(h);
+        }
+      }
+      const el = document.createElement('div');
+      el.className = 'pv-pick-item' + (o.value === select.value ? ' on' : '');
+      el.setAttribute('role', 'option');
+      el.dataset.value = o.value;
+      el.textContent = o.textContent;
+      el.onmousedown = (e) => e.preventDefault();
+      el.onclick = () => choose(o.value);
+      list.appendChild(el);
+    }
+    if (!list.children.length) {
+      const empty = document.createElement('div');
+      empty.className = 'pv-pick-empty';
+      empty.textContent = T('pvPickEmpty');
+      list.appendChild(empty);
+    }
+    const all = items();
+    highlight(q ? 0 : Math.max(0, all.findIndex(el => el.dataset.value === select.value)));
+  };
+  const open = () => {
+    if (select.disabled) return;
+    panel.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    search.placeholder = T('pvPickSearch');
+    search.value = '';
+    render();
+    setTimeout(() => search.focus(), 0);
+    // 面板内联展开：在 pointerdown 收起会让下方按钮上移、这次点击落空，所以等 click 再收
+    document.addEventListener('click', outside, true);
+  };
+  const close = () => {
+    panel.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('click', outside, true);
+  };
+  const outside = (e) => { if (!wrap.contains(e.target)) close(); };
+  const choose = (value) => {
+    close();
+    btn.focus();
+    if (value === select.value) return;
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  btn.onclick = () => (panel.hidden ? open() : close());
+  search.oninput = render;
+  search.onkeydown = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); highlight(active + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); highlight(active - 1); }
+    else if (e.key === 'Enter') { e.preventDefault(); const el = items()[active]; if (el) choose(el.dataset.value); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); btn.focus(); }
+  };
+  // 代码直接改 select.value 时同步按钮文字（原生 setter 不触发任何事件）
+  const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  Object.defineProperty(select, 'value', {
+    configurable: true,
+    get() { return desc.get.call(this); },
+    set(v) { desc.set.call(this, v); refresh(); },
+  });
+  select.addEventListener('change', refresh);
+  new MutationObserver(refresh).observe(select, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled'] });
+  select._picker = { refresh, close };
+  refresh();
+  return select._picker;
+}
+
 // ── Claude Code / Codex 服务商（预设 + 自定义）──
 let EngineProviderCatalog = [];
 async function loadProviderCatalog(engine) {
   const r = await api('/api/engine/providers');
-  EngineProviderCatalog = [...(r.providers || [])].sort((a, b) => Number(b.id === 'clootee') - Number(a.id === 'clootee'));
+  EngineProviderCatalog = sortProviders(r.providers);
   const select = providerUi(engine).select;
+  mountProviderPicker(select);
   const previous = select.value;
   select.innerHTML = '';
   for (const p of EngineProviderCatalog) {

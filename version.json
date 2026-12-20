@@ -1,10 +1,10 @@
 {
-  "version": "3.1.68",
+  "version": "3.1.69",
   "minVersion": "2.0.0",
   "force": false,
   "releasedAt": "2026-12-20",
   "notesI18n": {
-    "zh": "手机和平板现可选用全部 17 个主题，横竖屏切换时保留当前选择。",
-    "en": "All 17 themes are available on phones and tablets. Your selection stays active when you rotate the screen."
+    "zh": "首次安装改为自己勾选要装的引擎并点「开始安装」，再选默认引擎；服务商列表与设置一致、国内厂商置顶并可搜索，可「暂不填」API Key 先进入；Claude Code 与 Codex 的模型可直接手填。",
+    "en": "Setup now lets you tick which engines to install, then choose the default engine. The provider list matches Settings, puts China providers first and is searchable, and you can skip the API key for now. Claude Code and Codex accept a typed model id."
   }
 }

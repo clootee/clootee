@@ -252,6 +252,7 @@ const MultiUi = {
     engine.value = entry?.engine || 'codex';
     if (sessionEditor) engine.parentElement.remove();
     const provider = select('provider');
+    mountProviderPicker(provider);
     const populate = (wanted) => {
       const previous = wanted || provider.value || entry?.config?.provider || 'official';
       provider.replaceChildren();
@@ -432,8 +433,8 @@ const MultiUi = {
         api('/api/engine/config'), api('/api/engine/slots?engine=' + engine), api('/api/engine/providers'),
       ]);
       if (!dialog.open) return;
-      const providers = catalog.providers.filter(p => !p.engines || p.engines.includes(engine))
-        .map(p => new Option(providerLabel(p.id, p.label), p.id));
+      const providers = sortProviders(catalog.providers).filter(p => !p.engines || p.engines.includes(engine))
+        .map(p => new Option(providerOptionText(engine, p.id, p.label), p.id));
       const saved = { current, slots: { [engine]: slots.slots } };
       card = this.addRow({ engine, config: detail.config || current[engine] }, { host, providers, saved });
       mode.value = detail.config ? 'custom' : 'system';
