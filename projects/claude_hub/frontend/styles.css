@@ -1088,6 +1088,12 @@ body.light .icon-square.active {
   75% { content: '...'; }
   100% { content: ''; }
 }
+.search-mode-tabs { display: flex; gap: 4px; }
+.search-mode-tabs[hidden] { display: none; }
+.sm-tab { flex: 1; padding: 4px 8px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
+.sm-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.fdf-empty { font-size: 12px; color: var(--muted); padding: 6px 2px 2px; }
+.fdf-empty[hidden] { display: none; }
 .adv-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; user-select: none; }
 .adv-toggle input { width: auto; margin: 0; }
 .session-item .snippet {

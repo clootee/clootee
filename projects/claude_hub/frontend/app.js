@@ -482,7 +482,9 @@ function applyText() {
   $('lmmAll').textContent = T('listModeAll');
   $('lmmAllHint').textContent = T('listModeAllHint');
   paintListModeIcons();
-  $('sessionSearch').placeholder = T('searchSessions');
+  $('smSessionBtn').textContent = T('searchModeSessions');
+  $('smDirBtn').textContent = T('searchModeDirs');
+  syncSearchMode();
   $('advSearchLabel').textContent = T('advancedSearch');
   $('ftSearchStatusLbl').textContent = T('fullTextSearching');
   $('tabActiveBtn').textContent = T('tabActive');
@@ -1810,15 +1812,53 @@ function onSessionListScroll() {
 }
 
 // hits：后端全文搜索命中集（id→片段）。前端只加载当前会话正文，其余会话的全文命中全靠后端。
-const Search = { open: false, query: '', advanced: false, hits: new Map(), reqSeq: 0, timer: null, pending: false };
+// mode：session=按标题/全文搜会话；dir=按目录名过滤目录标签（dirQuery），不影响会话列表
+const Search = { open: false, query: '', advanced: false, hits: new Map(), reqSeq: 0, timer: null, pending: false,
+  mode: sessionStorage.getItem('searchMode') === 'dir' ? 'dir' : 'session', dirQuery: '' };
+
+// 目录标签行只在收藏夹/全部目录视图出现；其余视图没有可过滤的目录，「搜目录」不生效
+function dirSearchAvailable() { return State.favoritesOnly && !isWorkspace(); }
+function dirSearchActive() { return Search.open && Search.mode === 'dir' && dirSearchAvailable(); }
+function syncSearchMode() {
+  const avail = dirSearchAvailable();
+  const mode = avail ? Search.mode : 'session';
+  $('searchModeTabs').hidden = !avail;
+  document.querySelectorAll('#searchModeTabs .sm-tab').forEach((b) => {
+    const on = b.dataset.smode === mode;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  $('sessionSearch').placeholder = T(mode === 'dir' ? 'searchDirs' : 'searchSessions');
+  $('advSearch').closest('.adv-toggle').hidden = mode === 'dir';
+}
+// 切换搜索对象：清掉另一种搜索的条件，免得「看不见的过滤」残留
+function setSearchMode(mode) {
+  if (mode !== 'dir') mode = 'session';
+  if (Search.mode === mode) { $('sessionSearch').focus(); return; }
+  Search.mode = mode;
+  sessionStorage.setItem('searchMode', mode);
+  const hadSessionQuery = !!Search.query;
+  $('sessionSearch').value = '';
+  Search.dirQuery = '';
+  Search.query = '';
+  syncSearchMode();
+  updateSearchClear();
+  renderFavDirFilter();
+  if (hadSessionQuery) { resetSessionPage(); scheduleFullTextSearch(); }
+  $('sessionSearch').focus();
+}
 
 function toggleSearch() {
   Search.open = !Search.open;
   $('searchBar').hidden = !Search.open;
   if (Search.open) {
+    syncSearchMode();
     updateSearchClear();
     setTimeout(() => $('sessionSearch').focus(), 30);
   } else {
+    const hadDirQuery = !!Search.dirQuery;
+    Search.dirQuery = '';
+    if (hadDirQuery) renderFavDirFilter();
     Search.query = '';
     Search.hits = new Map();
     Search.reqSeq++;
@@ -1847,6 +1887,12 @@ function updateSearchClear() {
   $('sessionSearchClear').hidden = !$('sessionSearch').value;
 }
 function onSearchInput() {
+  if (dirSearchActive()) {
+    Search.dirQuery = $('sessionSearch').value.trim().toLowerCase();
+    updateSearchClear();
+    renderFavDirFilter();
+    return;
+  }
   Search.query = $('sessionSearch').value.trim().toLowerCase();
   resetSessionPage();
   updateSearchClear();
@@ -2026,7 +2072,24 @@ function favDirTitle(o) {
 function renderFavDirFilter() {
   const box = $('favDirFilter');
   if (!box) return;
-  const opts = State.favoritesOnly && !isWorkspace() ? favDirOptions() : [];
+  if (Search.open) syncSearchMode();
+  // 切到没有目录标签的视图时，残留的目录关键词清掉，免得被当成会话搜索词
+  if (Search.dirQuery && !dirSearchAvailable()) {
+    Search.dirQuery = '';
+    $('sessionSearch').value = '';
+    updateSearchClear();
+  }
+  const all = dirSearchAvailable() ? favDirOptions() : [];
+  // 「搜目录」：按目录名（含 rootId）子串过滤；当前选中的目录始终保留，方便取消
+  const dq = dirSearchActive() ? Search.dirQuery : '';
+  const hit = (o) => String(o.name).toLowerCase().includes(dq) || String(o.rootId).toLowerCase().includes(dq);
+  const opts = dq ? all.filter((o) => o.rootId === FavDir.rootId || hit(o)) : all;
+  Search.dirFirst = dq ? (opts.find(hit) || {}).rootId || '' : '';
+  const empty = $('favDirEmpty');
+  if (empty) {
+    empty.hidden = !(dq && all.length && !opts.length);
+    empty.textContent = T('noDirResults');
+  }
   box.hidden = opts.length === 0; // 不在收藏夹 / 收藏里没有带目录的会话时整行收掉
   if (opts.length === 0) {
     box.innerHTML = '';
@@ -2092,7 +2155,7 @@ function applyFavDirCollapse() {
   const overflowing = box.scrollHeight > maxH + 1;
   row.hidden = !overflowing;
   if (!overflowing) return;
-  if (FavDir.expanded) {
+  if (FavDir.expanded || (dirSearchActive() && Search.dirQuery)) {
     if (State.listMode === 'all') {
       box.classList.add('scrollable');
       box.style.maxHeight = heightForRows(FDF_ROWS_EXPANDED) + 'px';
@@ -8331,6 +8394,14 @@ function bind() {
   $('sessionList').addEventListener('scroll', onSessionListScroll);
   $('sessionSearch').addEventListener('input', onSearchInput);
   $('sessionSearchClear').addEventListener('click', clearSessionSearch);
+  document.querySelectorAll('#searchModeTabs .sm-tab').forEach((b) =>
+    b.addEventListener('click', () => setSearchMode(b.dataset.smode)));
+  // 搜目录时回车直接进入第一个匹配的目录
+  $('sessionSearch').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing || !dirSearchActive() || !Search.dirQuery) return;
+    e.preventDefault();
+    if (Search.dirFirst && Search.dirFirst !== FavDir.rootId) pickFavDir(Search.dirFirst);
+  });
   $('advSearch').addEventListener('change', onAdvToggle);
   document.querySelectorAll('.s-tab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   document.querySelectorAll('.r-tab').forEach((b) => b.addEventListener('click', () => toggleRunFilter(b.dataset.runtab)));
@@ -8647,7 +8718,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.69`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.70`;
 }
 async function openFolder() {
   const root = currentRoot();

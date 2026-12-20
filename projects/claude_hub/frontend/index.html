@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="vendor/cm/theme/material-darker.min.css" />
   <link rel="stylesheet" href="dog.css?v=20261110d" />
   <link rel="stylesheet" href="stella.css?v=3167" />
-  <link rel="stylesheet" href="styles.css?v=3169" />
+  <link rel="stylesheet" href="styles.css?v=3170" />
   <style>
     #startupStatus { position: fixed; inset: 0; z-index: 99999; display: grid; place-content: center; gap: 12px; text-align: center; background: var(--bg, #f8fafc); color: var(--text, #0f172a); font: 16px system-ui; }
     #startupTime { font-size: .875em; font-variant-numeric: tabular-nums; }
@@ -958,6 +958,11 @@
           </div>
         </div>
         <div class="search-bar" id="searchBar" hidden>
+          <!-- 搜索对象切换：会话标题 / 目录名（目录多时快速定位目录标签） -->
+          <div class="search-mode-tabs" id="searchModeTabs" role="tablist">
+            <button type="button" class="sm-tab" data-smode="session" id="smSessionBtn" role="tab"></button>
+            <button type="button" class="sm-tab" data-smode="dir" id="smDirBtn" role="tab"></button>
+          </div>
           <div class="search-input-wrap">
             <input id="sessionSearch" spellcheck="false" />
             <span class="search-spin" id="sessionSearchSpin" hidden aria-hidden="true"></span>
@@ -970,6 +975,7 @@
           </div>
         </div>
         <div class="fav-dir-filter" id="favDirFilter" hidden></div>
+        <div class="fdf-empty" id="favDirEmpty" hidden></div>
         <!-- 目录标签超过 3 行时的展开/收起开关（默认只显示 3 行，避免占满侧栏） -->
         <div class="fdf-more-row" id="favDirMoreRow" hidden>
           <button type="button" class="fdf-more" id="favDirMoreBtn"></button>
@@ -1375,7 +1381,7 @@
     </div>
   </dialog>
 
-  <script src="trans.js?v=3169"></script>
+  <script src="trans.js?v=3170"></script>
   <script src="workspace.js?v=20261029sessionfix"></script>
   <script src="rootwizard.js?v=20261210projlock"></script>
   <script src="health.js?v=20261214agylogin"></script>
@@ -1398,6 +1404,6 @@
   <script src="session-limit.js?v=20261016c"></script>
   <script src="engine-recovery.js?v=20261126agy2"></script>
   <script src="multi-engine.js?v=3169"></script>
-  <script src="app.js?v=3169"></script>
+  <script src="app.js?v=3170"></script>
 </body>
 </html>
