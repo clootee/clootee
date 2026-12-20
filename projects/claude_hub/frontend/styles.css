@@ -737,6 +737,8 @@ body { transition: background .2s, color .2s; }
   width: 300px;
   max-width: calc(100vw - 24px);
   max-height: calc(100vh - 70px);
+  max-height: calc(100dvh - 70px - env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
   overflow-y: auto;
   background: var(--panel);
   border: 1px solid var(--border);
@@ -756,6 +758,9 @@ body { transition: background .2s, color .2s; }
   border-radius: 9px;
   background: var(--panel2);
   border: 1px solid var(--border);
+}
+@media (max-width: 860px), (pointer: coarse) {
+  .theme-opt { min-height: 44px; }
 }
 .theme-opt.on { border-color: var(--accent); background: var(--active); }
 .theme-sw { display: inline-flex; flex: none; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px var(--border); }

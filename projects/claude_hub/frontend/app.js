@@ -619,17 +619,9 @@ const THEMES = [
 ];
 // 浅底主题集合（编辑器用 CodeMirror default，其余用 material-darker）
 const LIGHT_THEMES = ['light', 'pink', 'green', 'stella', 'dog', 'cat', 'winter', 'rabbit'];
-// 移动端只保留基础主题和低帧率的星遥。
-const MOBILE_THEMES = ['dark', 'light', 'stella'];
-function isMobileView() {
-  return !!(window.matchMedia && window.matchMedia('(max-width: 860px)').matches);
-}
-function availableThemes() {
-  return isMobileView() ? THEMES.filter((t) => MOBILE_THEMES.indexOf(t.id) >= 0) : THEMES;
-}
 function currentTheme() {
   const t = localStorage.getItem('theme') || 'dark';
-  return availableThemes().some((x) => x.id === t) ? t : 'dark';
+  return THEMES.some((x) => x.id === t) ? t : 'dark';
 }
 function isLightTheme(t) {
   return LIGHT_THEMES.indexOf(t || currentTheme()) >= 0;
@@ -662,6 +654,7 @@ function applyTheme() {
   if (window.Mecha) window.Mecha.setActive(theme === 'mecha');
 }
 function pickTheme(id) {
+  if (!THEMES.some(t => t.id === id)) return;
   localStorage.setItem('theme', id);
   applyTheme();
   renderThemePanel();
@@ -669,7 +662,7 @@ function pickTheme(id) {
 function renderThemePanel() {
   const cur = currentTheme();
   $('themePanelTitle').textContent = T('themePick');
-  $('themeGrid').innerHTML = availableThemes().map((t) =>
+  $('themeGrid').innerHTML = THEMES.map((t) =>
     `<button type="button" class="theme-opt${t.id === cur ? ' on' : ''}" data-theme="${t.id}">
        <span class="theme-sw">${t.sw.map((c) => `<i style="background:${c}"></i>`).join('')}</span>
        <span class="theme-nm">${escapeHtml(t.name())}</span>
