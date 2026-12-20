@@ -2484,7 +2484,7 @@ function renderSessions() {
     const cidBtn = div.querySelector('.copy-id');
     if (cidBtn) cidBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      copyText(s.claudeSessionId, e.currentTarget, '⧉');
+      copyText(publicSessionId(s.claudeSessionId), e.currentTarget, '⧉');
     });
     div.querySelector('.del').addEventListener('click', async (e) => {
       e.stopPropagation();
@@ -4203,6 +4203,12 @@ async function copyText(text, btn, restore = '📋') {
   } catch {
     try {
       const ta = document.createElement('textarea');
+// 对外提供的会话编号统一带 clootee_ 前缀（已带则不重复加）
+function publicSessionId(id) {
+  const v = String(id || '');
+  return !v || v.startsWith('clootee_') ? v : `clootee_${v}`;
+}
+
       ta.value = text;
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
@@ -8412,7 +8418,7 @@ function bind() {
     editProjectPrompt(id);
   });
   $('ctxCopySessionId').addEventListener('click', (e) => {
-    if (ctxSession) copyText(ctxSession.claudeSessionId || ctxSession.id, e.currentTarget, T('copySessionId'));
+    if (ctxSession) copyText(publicSessionId(ctxSession.claudeSessionId || ctxSession.id), e.currentTarget, T('copySessionId'));
   });
   $('ctxDeleteSession').addEventListener('click', () => {
     const session = ctxSession;
@@ -8718,7 +8724,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.70`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.71`;
 }
 async function openFolder() {
   const root = currentRoot();

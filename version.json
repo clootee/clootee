@@ -1,10 +1,10 @@
 {
-  "version": "3.1.70",
+  "version": "3.1.71",
   "minVersion": "2.0.0",
   "force": false,
   "releasedAt": "2026-12-20",
   "notesI18n": {
-    "zh": "侧栏搜索新增「搜会话 / 搜目录」切换：搜目录时按目录名即时过滤目录标签，回车直接进入第一个匹配目录，目录多时可快速定位。",
-    "en": "Sidebar search can now switch between sessions and directories: directory mode filters the directory tags by name as you type, and Enter opens the first match."
+    "zh": "复制会话编号时统一带上 clootee_ 前缀，便于在其他地方识别和引用。",
+    "en": "Copied session IDs now carry a clootee_ prefix so they are easy to recognise elsewhere."
   }
 }
