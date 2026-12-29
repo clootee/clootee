@@ -83,7 +83,7 @@ class WakeupTests(unittest.TestCase):
                             child.stdin.flush()
                             return json.loads(child.stdout.readline())['result']
                         self.assertIn('tools', rpc('initialize')['capabilities'])
-                        self.assertEqual(len(rpc('tools/list')['tools']), 5)
+                        self.assertEqual(len(rpc('tools/list')['tools']), 6)
                         def call(op, **args):
                             result = rpc('tools/call', name='wakeup_'+op, arguments=args)
                             self.assertFalse(result['isError'], result)
@@ -99,6 +99,50 @@ class WakeupTests(unittest.TestCase):
             finally:
                 http.shutdown()
                 worker.join()
+
+    def test_session_handoff(self):
+        received = []
+        class Inbox(BaseHTTPRequestHandler):
+            def do_POST(self):
+                received.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"success":true,"data":[{"id":"task1","sessionId":"r:new"}]}')
+
+        fields = dict(goal='ship it', progress='half done', keyInfo='/tmp/a.ts', nextSteps='run tests')
+        with HTTPServer(('127.0.0.1', 0), Inbox) as inbox, HTTPServer(('127.0.0.1', 0), Handler) as http:
+            http.scheduler = self.scheduler
+            self.scheduler.port = inbox.server_port
+            inbox.timeout = 5
+            workers = [threading.Thread(target=http.serve_forever), threading.Thread(target=inbox.handle_request),
+                       threading.Thread(target=self.scheduler.dispatch_next, daemon=True)]
+            for worker in workers:
+                worker.start()
+            try:
+                def call(arguments):
+                    line = json.dumps(dict(jsonrpc='2.0', id=1, method='tools/call',
+                                           params=dict(name='session_handoff', arguments=arguments)))
+                    out = subprocess.run(['node', str(Path(__file__).with_name('mcp.cjs'))], input=line + '\n',
+                                         capture_output=True, text=True, timeout=20,
+                                         env=dict(os.environ, CLOOTEE_ROOT_ID='r', CLOOTEE_EXTERNAL_TOKEN='example',
+                                                  CLOOTEE_SESSION_ID='r:old', CLOOTEE_WAKEUP_PORT=str(http.server_port)))
+                    return json.loads(out.stdout)['result']
+                self.assertTrue(call(dict(fields, nextSteps=''))['isError'])
+                results = [call(fields), call(fields)]
+            finally:
+                http.shutdown()
+                for worker in workers:
+                    worker.join(5)
+        for result in results:
+            self.assertFalse(result['isError'], result)
+            receipt = json.loads(result['content'][0]['text'])
+            self.assertEqual((receipt['status'], receipt['newSessionId']), ('queued', 'r:new'))
+        self.assertEqual(len(received), 1)
+        self.assertNotIn('sessionId', received[0])
+        self.assertTrue(received[0]['content'].startswith('[会话交接] ship it\n'))
+        for value in ('r:old', *fields.values()):
+            self.assertIn(value, received[0]['content'])
+        self.assertEqual(self.scheduler.db.execute('SELECT count(*) FROM wakes').fetchone()[0], 1)
 
     def test_absolute_delivery(self):
         self.check_delivery('r:s')
