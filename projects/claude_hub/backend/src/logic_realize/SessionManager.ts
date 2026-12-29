@@ -35,6 +35,10 @@ export class SessionManager extends SessionManagerStruct {
       return null;
     }
   }
+  protected static _restoreBatch(sessions: Session[]): void {
+    for (const session of sessions) this._live.set(session.id, session);
+    if (sessions.length) this._persist();
+  }
   protected static _put(session: Session): void {
     this._live.set(session.id, session);
     this._persist();

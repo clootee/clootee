@@ -138,7 +138,7 @@ export class NativeSession extends NativeSessionStruct {
     return this._parseMessages(lines, uuid);
   }
 
-  protected static _parseMessages(lines: string[], uuid: string): Message[] {
+  protected static _parseMessages(lines: Iterable<string>, uuid: string): Message[] {
     const out: Message[] = [];
     let i = 0;
     for (const ln of lines) {

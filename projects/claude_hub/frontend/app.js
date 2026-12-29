@@ -147,8 +147,8 @@ async function toggleMode() {
   // 切换后重新加载会话（数据源不同）：先清空当前选择避免跨模式串台
   activateSession('');
   State.session = null;
+  await selectSession(null);
   await loadSessions();
-  await selectSession(State.sessions[0]?.id || null);
 }
 // 根目录末段名（工作台会话列表的目录徽章用）
 function rootName(rootId) {
@@ -1637,7 +1637,7 @@ async function loadSessions(append = false) {
       status: State.tab, q: Search.query, fullText: Search.advanced ? '1' : '0',
       run: [...State.runFilters].sort().join(','),
       finished: [...new Set([...State.justFinished, ...State.justFinishedSeen])].join(','),
-      limit: String(Page.size), offset: String(continuing ? Page.offset : 0),
+      summary: '1', limit: String(Page.size), offset: String(continuing ? Page.offset : 0),
       snapshot: continuing ? Page.snapshot : '',
     });
     const result = await api('/api/session/page?' + params, undefined, false, controller.signal);
@@ -1664,7 +1664,7 @@ async function loadSessions(append = false) {
     const current = State.session;
     const needsSelection = !State.sessionId || (!State.favoritesOnly && !isWorkspace()
       && current && MultiUi.displayRoot(current) !== State.rootId);
-    if (selection === sessionSelectionVersion && needsSelection) await selectSession(State.sessions[0]?.id || null);
+    if (selection === sessionSelectionVersion && needsSelection) await selectSession(null);
   } catch (error) {
     if (request === sessionListRequest && error.name !== 'AbortError') Page.error = error.message;
   } finally {
@@ -1733,7 +1733,7 @@ function matchSnippet(s, q) {
 // 依据会话列表（后端为准）重建"执行中"集合与每会话的运行任务 id 集，后续由 WS 任务事件增量更新
 function rebuildRunning() {
   State.runningTasks = new Map();
-  for (const s of [...(Page.running || []), ...State.sessions]) {
+  for (const s of Page.running || State.sessions) {
     const ids = (s.tasks || []).filter((t) => t.status === 'running').map((t) => t.id);
     if (ids.length) State.runningTasks.set(s.id, new Set(ids));
   }
@@ -8983,7 +8983,7 @@ function paneVisible(p) {
   return p.visible ? p.visible() : true;
 }
 
-// 同时运行中的任务数量：后端默认 10，允许 1–20；改完立即生效，不用重启
+// 同时运行中的任务数量：后端默认 10，允许 1–50；改完立即生效，不用重启
 function taskConcurrency() {
   const n = Math.round(Number(State.settings.maxConcurrentTasks));
   return Number.isFinite(n) && n > 0 ? n : 10;
@@ -8995,7 +8995,7 @@ function fillTaskPane() {
 }
 async function saveTaskPane() {
   const n = Math.round(Number($('maxConcurrentTasks').value));
-  if (!Number.isInteger(n) || n < 1 || n > 20) { alert(T('taskConcurrencyInvalid')); return false; }
+  if (!Number.isInteger(n) || n < 1 || n > 50) { alert(T('taskConcurrencyInvalid')); return false; }
   const saved = await patchSettings({ maxConcurrentTasks: n, resumeSessionId: State.sessionId });
   if (!saved) { setPaneNotice('engSaveFailShort', null, 'err', 0); return false; }
   setPaneNotice('engSavedToast', null, 'ok', 2500);

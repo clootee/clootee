@@ -215,9 +215,9 @@ export class CodexStoreHelper {
   }
 
   // 读取为非空行数组（每行一个 JSON 帧）；不存在抛错
-  static readLines(file: string): string[] {
+  static readLines(file: string): Iterable<string> {
     if (!fs.existsSync(file)) throw new Error(`CodexStoreHelper.readLines: file not found ${file}`);
-    return fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean);
+    return FsHelper.jsonLines(file);
   }
 
   // 删除指定会话的 rollout 文件（不存在则忽略）

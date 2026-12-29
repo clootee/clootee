@@ -197,3 +197,52 @@ test('rendering rows does not read billing traces, batch selection reads only se
   bill.paintSelection();
   assert.deepEqual(requests, [['s3']]);
 });
+
+test('indexed summaries read no previews and omit task and message bodies', async () => {
+  const f = fixture();
+  try {
+    SessionManager.runtimeSessions = () => [{id:'alpha:session-0000', rootId:'alpha', claudeSessionId:'session-0000',
+      name:'Saved title', tasks:[{id:'r', status:'running', prompt:'private prompt'}, {id:'past',status:'done'}],
+      messages:[{text:'private body'}]}];
+    const page = await SessionList.page({ mode:'indexed', summary:true });
+    assert.equal(f.reads(), 0);
+    assert.equal(page.items[0].name, 'Saved title');
+    assert.equal(page.running[0].tasks[0].id, 'r');
+    assert.doesNotMatch(JSON.stringify(page), /private prompt|private body|"past"/);
+  } finally { f.cleanup(); }
+});
+
+test('refresh does not open the first session', async () => {
+  const c = frontendContext(async url => { assert.match(url, /summary=1/); return result('row'); });
+  c.State.sessionId = ''; c.State.session = null; c.State.listMode = 'all';
+  const selections = [];
+  c.selectSession = async id => selections.push(id);
+  await c.loadSessions();
+  assert.equal(c.Page.error, '');
+  assert.deepEqual(selections, [null]);
+});
+
+test('JSONL streaming handles split UTF-8, CRLF and final frame without newline', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-lines-'));
+  try {
+    const file = path.join(tmp, 'lines');
+    const frame = 'x'.repeat(131071) + '中文' + 'z'.repeat(300000);
+    fs.writeFileSync(file, frame + '\r\n\nend');
+    assert.deepEqual([...FsHelper.jsonLines(file)], [frame, 'end']);
+  } finally { fs.rmSync(tmp, { recursive:true, force:true }); }
+});
+
+test('restore writes only one complete snapshot, interrupted tasks stop', () => {
+  const {JsonStore} = load('helper/JsonStore');
+  const prev = [SessionManager._live, SessionManager._readPersisted, SessionManager._normalizeMeta, JsonStore.write];
+  const writes = [];
+  try {
+    SessionManager._live = new Map();
+    SessionManager._readPersisted = () => Array.from({length:1240}, (_,id) => ({id:String(id),tasks:[{status:'running'}]}));
+    SessionManager._normalizeMeta = () => {};
+    JsonStore.write = (_, data) => writes.push(data.length);
+    assert.equal(SessionManager.restorePersisted()[0].tasks[0].status, 'stopped');
+    assert.deepEqual(writes,[1240]);
+    assert.equal(Settings._sanitizeMaxConcurrent(51),50);
+  } finally { [SessionManager._live, SessionManager._readPersisted, SessionManager._normalizeMeta, JsonStore.write] = prev; }
+});

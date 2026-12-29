@@ -18,7 +18,7 @@ import { Session, Task, Message, SessionEngine as Engine, SessionSearchHit } fro
 export class SessionManagerStruct {
   // 正文缓存：键=会话存储文件（claude jsonl / codex rollout）绝对路径，签名=mtime+大小。
   // 只缓存正文（几十到几百 KB 的解析结果），不缓存运行态——「是否还在工作」永远以任务队列为准。
-  private static _msgCache = new SignatureCache<Message[]>(200);
+  private static _msgCache = new SignatureCache<Message[]>(24);
 
   // 列出某根目录下的会话 = claude jsonl 会话 + 内存中的运行期会话（草稿 / 带队列的）。
   // 已开始的会话以 jsonl 元信息为准（标题/时间），叠加内存里的队列与暂停状态；草稿单独列出。
@@ -329,7 +329,8 @@ export class SessionManagerStruct {
     if (!sig) return this._loadMessages(session); // 文件读不到（已删等）：不缓存
     const hit = this._msgCache.get(file, sig);
     if (hit) return [...hit]; // 浅拷贝：调用方就地改数组不会污染缓存
-    // 未命中同样拷贝一份返回，缓存里那份只用于下次复用
+    // Large histories are streamed on open and never pinned in the cache.
+    if (Number(sig.split(':')[1]) > 2 * 1024 * 1024) return this._loadMessages(session);
     return [...this._msgCache.set(file, sig, this._loadMessages(session))];
   }
 
@@ -375,9 +376,9 @@ export class SessionManagerStruct {
           : t,
       );
       const session: Session = { ...s, tasks, messages: s.engine === 'antigravity' ? s.messages || [] : [] };
-      this._put(session);
       restored.push(session);
     }
+    this._restoreBatch(restored);
     this._normalizeMeta(restored);
     return restored;
   }
@@ -414,6 +415,9 @@ export class SessionManagerStruct {
   }
   // getSession 的安全版：会话已删 / 根目录不可达时返回 null 而非抛错（收藏夹遍历、删除取规范键用）
   protected static _getSessionSafe(_id: string, _meta?: Record<string, SessionMetaEntry>): Session | null {
+    throw new Error('Not implemented');
+  }
+  protected static _restoreBatch(_sessions: Session[]): void {
     throw new Error('Not implemented');
   }
   protected static _put(_session: Session): void {

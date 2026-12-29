@@ -646,7 +646,7 @@ const DICT = {
   taskQueueRunningTitle: { en: 'Currently running', zh: '正在执行的任务' },
   taskQueueRunningMore: { en: '{n} more', zh: '还有 {n} 个' },
   taskQueueRunningUntitled: { en: 'Untitled task', zh: '未命名任务' },
-  taskConcurrencyInvalid: { en: 'Enter a whole number from 1 to 20', zh: '请输入 1 到 20 的整数' },
+  taskConcurrencyInvalid: { en: 'Enter a whole number from 1 to 50', zh: '请输入 1 到 50 的整数' },
   taskQueueWaitTitle: { en: 'Session paused', zh: '会话已暂停' },
   taskQueueWaitBody: {
     zh: '同时运行数量已达上限（{max} 个），当前会话已暂停，消息已保留。调大并保存并发数量后将自动尝试继续；也可稍后点击“继续任务流”。',

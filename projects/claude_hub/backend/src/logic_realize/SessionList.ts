@@ -24,7 +24,7 @@ interface Candidate {
   live?: Session;
 }
 export interface ListQuery {
-  mode?: string; rootId?: string; filterRootId?: string; status?: string;
+  summary?: boolean; mode?: string; rootId?: string; filterRootId?: string; status?: string;
   q?: string; fullText?: boolean; run?: string; finished?: string[];
   offset?: number; limit?: number; snapshot?: string;
 }
@@ -81,9 +81,19 @@ export class SessionList {
     catch (e) { if (this._catalogs.get(key) === entry) this._catalogs.delete(key); throw e; }
   }
 
-  private static async _preview(c: Candidate): Promise<Session> {
+  private static _running(s?: Session): Session['tasks'] {
+    return (s?.tasks || []).filter(t => t.status === 'running')
+      .map(({ id, status, createdAt }) => ({ id, status, createdAt, prompt: '' }));
+  }
+
+  private static async _preview(c: Candidate, summary = false): Promise<Session> {
     const base: Session = { id: c.id, rootId: c.rootId, engine: c.engine, name: '', claudeSessionId: c.uuid,
       createdAt: c.createdAt, updatedAt: c.mtimeMs, paused: false, source: 'empty', tasks: [], messages: [] };
+    if (summary) {
+      const live = c.live;
+      const name = live?.name || live?.tasks[0]?.prompt || c.uuid;
+      return { ...base, name: name.slice(0, 100), source: live?.source || base.source };
+    }
     if (!c.file) return { ...base, ...c.live, messages: [] };
     const sig = `${c.mtimeMs}:${c.size}:${c.rootId}`;
     const key = c.file;
@@ -274,7 +284,13 @@ export class SessionList {
       const batch = snapshot.rows.slice(end, end + Math.min(4, limit - items.length));
       end += batch.length;
       const loaded = await Promise.all(batch.map(async c => {
-        try { return this._decorate(c, await this._preview(c), meta); } catch { return null; }
+        try {
+          // Native files outside the Hub index have no saved title.
+          const compact = query.summary && !q && (mode === 'indexed' || !!c.live);
+          const item = this._decorate(c, await this._preview(c, compact), meta);
+          if (query.summary) item.tasks = this._running(c.live);
+          return item;
+        } catch { return null; }
       }));
       for (const row of loaded) if (row) items.push(row);
       await new Promise<void>(resolve => setImmediate(resolve));
@@ -289,7 +305,7 @@ export class SessionList {
     return { items, rootRecent, total: snapshot.rows.length, nextOffset: end, hasMore: end < snapshot.rows.length,
       snapshot: token, reset, snippets: Object.fromEntries(items.filter(s => snapshot!.snippets[s.id]).map(s => [s.id, snapshot!.snippets[s.id]])),
       directories: snapshot.directories,
-      running: all.filter(c => readable.has(c.displayRootId || c.rootId) && c.live?.tasks.some(t => t.status === 'running')).map(c => ({ id: c.id, tasks: c.live!.tasks.filter(t => t.status === 'running') })) };
+      running: all.filter(c => readable.has(c.displayRootId || c.rootId) && c.live?.tasks.some(t => t.status === 'running')).map(c => ({ id: c.id, tasks: query.summary ? this._running(c.live) : c.live!.tasks.filter(t => t.status === 'running') })) };
   }
 
   static async recency(): Promise<Record<string, number>> {

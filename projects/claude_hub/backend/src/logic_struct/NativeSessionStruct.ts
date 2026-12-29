@@ -71,7 +71,7 @@ export class NativeSessionStruct {
   }
 
   // 把 JSONL 行解析为最终消息（仅纯文本，忽略 thinking/tool 过程帧）
-  protected static _parseMessages(_lines: string[], _uuid: string): Message[] {
+  protected static _parseMessages(_lines: Iterable<string>, _uuid: string): Message[] {
     throw new Error('Not implemented');
   }
 }

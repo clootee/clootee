@@ -28,6 +28,32 @@ export interface ChildEntry {
 const SKIP_DIRS = new Set(['node_modules', '.git', '.svn', 'dist', 'build', '.next', '.cache', '__pycache__']);
 
 export class FsHelper {
+  // Split on LF before decoding so a UTF-8 character can span two reads.
+  static *jsonLines(file: string): IterableIterator<string> {
+    const buf = Buffer.allocUnsafe(128 * 1024);
+    const fd = fs.openSync(file, 'r');
+    try {
+      let parts: Buffer[] = [];
+      let remaining = fs.fstatSync(fd).size;
+      while (remaining > 0) {
+        const count = fs.readSync(fd, buf, 0, Math.min(remaining, buf.length), null);
+        if (!count) break;
+        remaining -= count;
+        let start = 0;
+        const chunk = buf.subarray(0, count);
+        for (let end = chunk.indexOf(10); end >= 0; end = chunk.indexOf(10, start)) {
+          const suffix = chunk.subarray(start, end);
+          const line = (parts.length ? Buffer.concat([...parts, suffix]) : suffix).toString('utf8').replace(/\r$/, '');
+          parts = [];
+          if (line) yield line;
+          start = end + 1;
+        }
+        if (start < count) parts.push(Buffer.from(chunk.subarray(start)));
+      }
+      if (parts.length) yield Buffer.concat(parts).toString('utf8');
+    } finally { fs.closeSync(fd); }
+  }
+
   // 用户主目录
   static home(): string {
     return os.homedir();

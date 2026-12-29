@@ -650,6 +650,7 @@ export class Server {
       const controller = new AbortController();
       res.once('close', () => controller.abort());
       const result = await SessionList.page({
+        summary: req.query.summary === '1',
         mode: String(req.query.mode || 'single'), rootId: String(req.query.rootId || ''),
         filterRootId: String(req.query.filterRootId || ''), status: String(req.query.status || 'all'),
         q: String(req.query.q || ''), fullText: req.query.fullText === '1',

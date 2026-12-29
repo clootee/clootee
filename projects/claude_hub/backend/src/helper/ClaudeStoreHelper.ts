@@ -72,9 +72,9 @@ export class ClaudeStoreHelper {
   }
 
   // 读取文件为非空行数组（每行一个 JSON 帧，调用方负责解析）；不存在抛错
-  static readLines(file: string): string[] {
+  static readLines(file: string): Iterable<string> {
     if (!fs.existsSync(file)) throw new Error(`ClaudeStoreHelper.readLines: file not found ${file}`);
-    return fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean);
+    return FsHelper.jsonLines(file);
   }
 
   // 删除某工作目录下指定会话的 jsonl（不存在则忽略）

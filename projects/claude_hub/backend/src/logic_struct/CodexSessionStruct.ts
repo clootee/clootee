@@ -65,7 +65,7 @@ export class CodexSessionStruct {
     throw new Error('Not implemented');
   }
 
-  protected static _parseMessages(_lines: string[], _uuid: string): Message[] {
+  protected static _parseMessages(_lines: Iterable<string>, _uuid: string): Message[] {
     throw new Error('Not implemented');
   }
 }
