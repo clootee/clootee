@@ -181,3 +181,19 @@ test('slow catalog reads are shared until completion and recency respects locks'
     assert.deepEqual(result.rootRecent, { alpha: 1700001198000 });
   } finally { release(); fs.promises.readdir = read; f.cleanup(); }
 });
+
+test('rendering rows does not read billing traces, batch selection reads only selected IDs', async () => {
+  const src = fs.readFileSync(path.join(backend, '../frontend/app.js'), 'utf8');
+  const requests = [], selectedSessions = new Set();
+  const bill = vm.runInNewContext(src.slice(src.indexOf('const ApiBill ='), src.indexOf('\n};', src.indexOf('const ApiBill =')) + 3) + '\nApiBill', {
+    api: async (url, { ids }) => { requests.push([...ids]); return {}; },
+    State: { selectedSessions, sessions: [] }, escapeHtml: String, T: String, $: () => ({}),
+  });
+  for (let i = 0; i < 50; i++) bill.listTag({ id: 's' + i });
+  bill.onTaskEnd('s2');
+  await bill.flushList();
+  assert.deepEqual(requests, []);
+  selectedSessions.add('s3');
+  bill.paintSelection();
+  assert.deepEqual(requests, [['s3']]);
+});

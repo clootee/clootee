@@ -1,10 +1,10 @@
 {
-  "version": "3.1.74",
+  "version": "3.1.75",
   "minVersion": "2.0.0",
   "force": false,
   "releasedAt": "2026-12-30",
   "notesI18n": {
-    "zh": "合并会话列表和目录排序读取，避免慢盘重复扫描。运行时按需使用 Git，安装由工具管理手动触发。",
-    "en": "Reuse session scans for directory sorting and resolve Git on demand. Use tool management for installation."
+    "zh": "打开会话或批量勾选后才读取费用明细。合并会话列表和目录排序读取，避免慢盘重复扫描。运行时按需使用 Git，安装由工具管理手动触发。",
+    "en": "Load costs on open or batch selection. Reuse session scans for directory sorting and resolve Git on demand. Use tool management for installation."
   }
 }

@@ -2407,7 +2407,7 @@ function renderSessions() {
   const sessions = State.sessions; // filtered on the server before paging
   const total = Page.total;
   list.innerHTML = '';
-  setTimeout(() => ApiBill.flushList(), 0);
+  // Opening a session or selecting it in batch mode loads its costs.
   sessions.forEach((s) => {
     const div = document.createElement('div');
     if (s.locked) {
@@ -3595,7 +3595,7 @@ const ApiBill = {
   // 会话列表：已知合计就出徽章；有订阅轮次的话额外用黄色标出其中「订阅」的那部分
   listTag(s) {
     if (s.multiParent) for (const id of s.multiSessionIds || []) this.parentIds[id] = s.id;
-    if (!this.asked.has(s.id)) this.pending.add(s.id);
+    // Never enqueue trace reads merely because a row was rendered.
     const t = this.totals[s.id];
     return `<span class="api-cost-tag" data-api-sid="${escapeHtml(s.id)}" title="${escapeHtml(T('apiListTip'))}"${t ? '' : ' hidden'}>${t ? this.tagHtml(t) : ''}</span>`;
   },
@@ -3712,12 +3712,12 @@ const ApiBill = {
   // 任务结束：该会话缓存作废，重新取明细与合计
   onTaskEnd(sessionId) {
     const parent = this.parentFor(sessionId);
-    if (parent) { this.asked.delete(parent); this.pending.add(parent); this.flushList(); }
+    if (parent && (this.asked.has(parent) || this.totals[parent])) { this.asked.delete(parent); this.pending.add(parent); this.flushList(); }
     const sid = this.isCurrent(sessionId) ? State.session.id : sessionId;
     this.invalidate(sessionId);
     if (sid !== sessionId) this.invalidate(sid);
     if (this.isCurrent(sessionId)) this.load(sid);
-    else { this.asked.delete(sessionId); this.pending.add(sessionId); this.flushList(); }
+    else if (this.asked.has(sessionId) || this.totals[sessionId]) { this.asked.delete(sessionId); this.pending.add(sessionId); this.flushList(); }
   },
 };
 
@@ -8739,7 +8739,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.74`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.75`;
 }
 async function openFolder() {
   const root = currentRoot();
