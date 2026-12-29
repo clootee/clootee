@@ -6988,14 +6988,14 @@ function waitForAppRestart(box, previousInstance, onFail) {
 // ── WebSocket 实时事件 ──
 let hubWs = null;
 let wsReconnectTimer = null;
-function connectWs() {
+function connectWs(initial = false) {
   clearTimeout(wsReconnectTimer);
   if (hubWs && hubWs.readyState <= WebSocket.OPEN) return;
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const connectionToken = TOKEN;
   const ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(connectionToken)}`);
   hubWs = ws;
-  ws.onopen = () => { if (hubWs === ws) resyncVisibleSession(); };
+  ws.onopen = () => { if (hubWs === ws && !initial) resyncVisibleSession(); };
   ws.onmessage = (ev) => {
     const e = JSON.parse(ev.data);
     if (e.kind === 'sessionSettings') {
@@ -8656,7 +8656,7 @@ function bind() {
 
 // 访问条件已确认后连接 WS / 加载数据（未设安全密码时本机直接使用）
 async function startApp() {
-  connectWs();
+  connectWs(true);
   Clootee.refresh();
   await loadSettings();
   void AccountUi.loadMe();
