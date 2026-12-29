@@ -43,3 +43,9 @@ test('failed installation blocks the action and reports an actionable error', as
   const f = fixture({ fail: true }); await assert.rejects(f.Git.ensure(), /Git installation incomplete/);
   assert.ok(f.events.some(e => e.status === 'error')); assert.equal(f.events.some(e => e.status === 'ready'), false);
 });
+
+test('the HTTP server never starts the synchronous Git installer', () => {
+  const server = fs.readFileSync(path.join(backend, 'dist/server/Server.js'), 'utf8');
+  assert.doesNotMatch(server, /GitBin\.ensure\(/);
+  assert.match(server, /\/api\/toolchain\/install/);
+});

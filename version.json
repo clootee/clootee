@@ -1,10 +1,10 @@
 {
-  "version": "3.1.73",
+  "version": "3.1.74",
   "minVersion": "2.0.0",
   "force": false,
-  "releasedAt": "2026-12-22",
+  "releasedAt": "2026-12-30",
   "notesI18n": {
-    "zh": "美少女主题三位形象全面重绘：两位中国风（黑长直粉裙、栗色长发水手服）、一位欧式（金发蓝眼运动装）；眼睛改为自然比例，脸型、唇色、发丝光泽和配色重新设计，画面清晰度提升并去除锯齿。",
-    "en": "All three Stella looks are redrawn: two Chinese-style (long black hair with a pink skirt, chestnut hair with a sailor top) and one European (blonde, blue-eyed, sportswear). Eyes now have natural proportions, with new faces, lips, hair sheen and colours, plus sharper, antialiased artwork."
+    "zh": "合并会话列表和目录排序读取，避免慢盘重复扫描。运行时按需使用 Git，安装由工具管理手动触发。",
+    "en": "Reuse session scans for directory sorting and resolve Git on demand. Use tool management for installation."
   }
 }

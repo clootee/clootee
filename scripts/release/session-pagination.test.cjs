@@ -68,6 +68,7 @@ test('1200 sessions: first and second pages hydrate only 20 previews; order stay
   try {
     const first = await SessionList.page({ mode: 'indexed' });
     assert.equal(first.items.length, 20); assert.equal(first.total, 1200);
+    assert.deepEqual(first.rootRecent, { alpha: 1700001198000, beta: 1700001199000 });
     assert.equal(f.reads(), 20); assert.equal(first.items[0].id, 'alpha:session-0000');
     assert.deepEqual(first.directories.map(d => d.count), [600, 600]);
     f.meta['alpha:session-1100'].pinned = true;
@@ -159,4 +160,24 @@ test('frontend ignores late responses from another directory and retains rows on
   assert.equal(c.State.sessions[0].id, 'beta-row');
   c.api = async () => { throw Error('temporary failure'); };
   await c.loadSessions(true); assert.equal(c.State.sessions[0].id, 'beta-row'); assert.equal(c.Page.error, 'temporary failure');
+});
+
+test('slow catalog reads are shared until completion and recency respects locks', async () => {
+  const f = fixture();
+  const read = fs.promises.readdir;
+  let scans = 0, release;
+  const gate = new Promise(resolve => { release = resolve; });
+  fs.promises.readdir = async (dir, ...rest) => {
+    if (dir === path.dirname(f.files[0])) { scans++; await gate; }
+    return read.call(fs.promises, dir, ...rest);
+  };
+  try {
+    const page = SessionList.page({ mode: 'indexed' }, id => id === 'alpha');
+    await new Promise(resolve => setTimeout(resolve, 2100));
+    const recent = SessionList.recency();
+    release();
+    const [result] = await Promise.all([page, recent]);
+    assert.equal(scans, 1);
+    assert.deepEqual(result.rootRecent, { alpha: 1700001198000 });
+  } finally { release(); fs.promises.readdir = read; f.cleanup(); }
 });

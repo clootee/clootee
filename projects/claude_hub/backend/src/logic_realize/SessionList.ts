@@ -43,7 +43,7 @@ export class SessionList {
     const roots = RootManager.listRoots();
     const key = JSON.stringify([home, process.env.CODEX_HOME, process.env.CLAUDE_CONFIG_DIR, roots.map(r => [r.id, r.path])]);
     const hit = this._catalogs.get(key);
-    if (hit && Date.now() - hit.at < 2000) return hit.promise;
+    if (hit && (hit.at === 0 || Date.now() - hit.at < 2000)) return hit.promise;
     const promise = (async () => {
       const out: Candidate[] = [];
       for (const root of roots) {
@@ -73,9 +73,12 @@ export class SessionList {
       });
       return out;
     })();
-    this._catalogs.set(key, { at: Date.now(), promise });
+    // Start the TTL after I/O finishes so slow scans never trigger duplicate walks.
+    const entry = { at: 0, promise };
+    this._catalogs.set(key, entry);
     while (this._catalogs.size > 4) this._catalogs.delete(this._catalogs.keys().next().value!);
-    try { return await promise; } catch (e) { this._catalogs.delete(key); throw e; }
+    try { const rows = await promise; entry.at = Date.now(); return rows; }
+    catch (e) { if (this._catalogs.get(key) === entry) this._catalogs.delete(key); throw e; }
   }
 
   private static async _preview(c: Candidate): Promise<Session> {
@@ -196,6 +199,8 @@ export class SessionList {
     const meta = SessionMeta.getAll();
     let offset = Number.isFinite(query.offset) ? Math.max(0, Math.floor(query.offset!)) : 0;
     const limit = Number.isFinite(query.limit) ? Math.max(1, Math.min(50, Math.floor(query.limit!))) : 20;
+    let candidates: Promise<Candidate[]> | undefined;
+    const current = () => candidates ??= this._candidates();
     let token = query.snapshot || '';
     let snapshot = this._snapshots.get(token);
     const reset = offset > 0 && (!snapshot || snapshot.key !== key || Date.now() - snapshot.at > 120000);
@@ -204,7 +209,7 @@ export class SessionList {
       let build = q ? undefined : this._building.get(key);
       if (!build) {
         build = (async () => {
-          const scoped = (await this._candidates()).filter(c => {
+          const scoped = (await current()).filter(c => {
             const m = meta[`${c.rootId}:${c.uuid}`] || meta[c.id];
             return !(mode === 'single' && (c.displayRootId || c.rootId) !== query.rootId)
               && !(mode === 'favorites' && !m?.favorite) && !(mode === 'indexed' && !m?.indexed);
@@ -274,10 +279,17 @@ export class SessionList {
       for (const row of loaded) if (row) items.push(row);
       await new Promise<void>(resolve => setImmediate(resolve));
     }
-    return { items, total: snapshot.rows.length, nextOffset: end, hasMore: end < snapshot.rows.length,
+    const all = await current();
+    const readable = new Set(access);
+    const rootRecent: Record<string, number> = {};
+    for (const c of all) {
+      const id = c.displayRootId || c.rootId;
+      if (readable.has(id)) rootRecent[id] = Math.max(rootRecent[id] || 0, c.mtimeMs);
+    }
+    return { items, rootRecent, total: snapshot.rows.length, nextOffset: end, hasMore: end < snapshot.rows.length,
       snapshot: token, reset, snippets: Object.fromEntries(items.filter(s => snapshot!.snippets[s.id]).map(s => [s.id, snapshot!.snippets[s.id]])),
       directories: snapshot.directories,
-      running: (await this._candidates()).filter(c => canRead(c.displayRootId || c.rootId) && c.live?.tasks.some(t => t.status === 'running')).map(c => ({ id: c.id, tasks: c.live!.tasks.filter(t => t.status === 'running') })) };
+      running: all.filter(c => readable.has(c.displayRootId || c.rootId) && c.live?.tasks.some(t => t.status === 'running')).map(c => ({ id: c.id, tasks: c.live!.tasks.filter(t => t.status === 'running') })) };
   }
 
   static async recency(): Promise<Record<string, number>> {

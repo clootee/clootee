@@ -924,7 +924,12 @@ function logout() {
 async function loadRoots(refreshSessions = true) {
   State.roots = await api('/api/root/list');
   window.Stella?.syncLook?.();
-  await refreshRootRecency();
+  renderRootOptions();
+  renderWorkdirBar();
+  renderRootMeta();
+  if (refreshSessions) await loadSessions();
+}
+function renderRootOptions() {
   const sel = $('rootSelect');
   sel.innerHTML = '';
   const empty = document.createElement('option');
@@ -941,9 +946,6 @@ async function loadRoots(refreshSessions = true) {
     setTabRootId(State.roots.find(r => r.multiChildRootIds?.includes(State.rootId))?.id || (State.roots.length === 1 ? State.roots[0].id : ''));
   }
   sel.value = State.rootId;
-  renderWorkdirBar();
-  renderRootMeta();
-  if (refreshSessions) await loadSessions();
 }
 
 async function refreshRootRecency() {
@@ -1640,6 +1642,10 @@ async function loadSessions(append = false) {
     });
     const result = await api('/api/session/page?' + params, undefined, false, controller.signal);
     if (request !== sessionListRequest || scope !== sessionListScope() || key !== sessionPageKey()) return;
+    if (!continuing && result.rootRecent) {
+      State.rootRecent = result.rootRecent;
+      if (document.activeElement !== $('rootSelect')) renderRootOptions();
+    }
     const prior = continuing && !result.reset ? State.sessions : [];
     const drafts = State.favoritesOnly ? State.favoriteSessions.filter(s => isFavoriteDraftId(s.id)) : [];
     State.sessions = [...new Map([...drafts, ...prior, ...result.items].map(s => [s.id, s])).values()];
@@ -8733,7 +8739,7 @@ async function loadSettings() {
   if (btn) btn.hidden = State.settings.platform !== 'win32';
   // 顶部版本徽章：跟着后端实际跑的 package.json 版本走，不再是写死的字符串
   const verEl = $('appVersion');
-  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.73`;
+  if (verEl) verEl.textContent = `V ${State.settings.version}+ui.3.1.74`;
 }
 async function openFolder() {
   const root = currentRoot();
