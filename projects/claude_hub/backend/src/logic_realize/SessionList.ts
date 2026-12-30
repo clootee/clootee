@@ -142,7 +142,9 @@ export class SessionList {
         mtimeMs: Math.max(c.mtimeMs, s?.updatedAt || 0) };
     });
     const roots = new Set(RootManager.listRoots().map(r => r.id));
-    for (const s of live) if (!seen.has(s.id) && roots.has(s.rootId)) {
+    // 引擎会话已由目录扫描出行的，不再按运行期键另出一行（同一会话绝不出现两遍）
+    const listed = new Set(catalog.map(c => c.id));
+    for (const s of live) if (!seen.has(s.id) && roots.has(s.rootId) && !(s.claudeSessionId && listed.has(`${s.rootId}:${s.claudeSessionId}`))) {
       out.push({ id: s.id, rootId: s.rootId, uuid: s.claudeSessionId, engine: s.engine || 'claude',
         mtimeMs: s.updatedAt, size: 0, createdAt: s.createdAt, live: s });
     }

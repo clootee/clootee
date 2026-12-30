@@ -339,7 +339,17 @@ export class SessionManagerStruct {
     if (!session || !session.id) throw new Error('saveSession: invalid session');
     MultiEngine.reconcile(session);
     session.updatedAt = Date.now();
-    this._put(session);
+    // 同一个引擎会话在运行期表里只留一条。getSession(自然 id) 返回的是 id=自然 id 的副本，
+    // 原样存回会在草稿键之外再多出一条（两条共用同一个 tasks 数组，列表里就成了两个同步的会话）。
+    const twin = session.claudeSessionId ? this._getLiveByNaturalId(this.canonicalKey(session)) : null;
+    this._put(twin && twin.id !== session.id && !this._get(session.id) ? { ...session, id: twin.id } : session);
+  }
+
+  // 会话在运行期表里的键：按自然 id 找到仍以草稿键存放的会话时返回草稿键，否则原样返回。
+  // 任务队列的运行句柄、停止标记都按这个键记账，入口统一换算，避免同一会话被当成两个。
+  static liveId(id: string): string {
+    if (!id) throw new Error(`liveId: invalid id=${id}`);
+    return (this._get(id) || this._getLiveByNaturalId(id))?.id || id;
   }
 
   // 删除会话：删除其对应的 claude jsonl（真正生效，不会再以"原生会话"冒出来）并清掉内存运行期。
@@ -376,7 +386,16 @@ export class SessionManagerStruct {
           : t,
       );
       const session: Session = { ...s, tasks, messages: s.engine === 'antigravity' ? s.messages || [] : [] };
-      restored.push(session);
+      // 历史数据修复：同一引擎会话被存成两条（草稿键 + 自然键）时并成一条，保留较新的那条并补齐缺的任务。
+      const key = this.canonicalKey(session);
+      const at = restored.findIndex((r) => this.canonicalKey(r) === key);
+      if (at < 0) { restored.push(session); continue; }
+      const [keep, drop] = (session.updatedAt || 0) > (restored[at].updatedAt || 0) ? [session, restored[at]] : [restored[at], session];
+      const have = new Set(keep.tasks.map((t) => t.id));
+      keep.tasks.push(...drop.tasks.filter((t) => !have.has(t.id)));
+      keep.tasks.sort((a, b) => a.createdAt - b.createdAt);
+      restored[at] = keep;
+      Logger.info('SessionManager', `restorePersisted: 合并重复运行期会话 ${drop.id} -> ${keep.id}`);
     }
     this._restoreBatch(restored);
     this._normalizeMeta(restored);

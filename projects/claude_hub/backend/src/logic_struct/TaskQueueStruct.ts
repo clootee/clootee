@@ -57,6 +57,7 @@ export class TaskQueueStruct {
   // this._tick         → 触发调度，尝试启动下一个任务
   static addTasks(sessionId: string, prompts: string[], external = false, approvals: string[] = []): Task[] {
     if (!sessionId) throw new Error(`addTasks: invalid sessionId=${sessionId}`);
+    sessionId = SessionManager.liveId(sessionId);
     const cleaned = prompts.map((p) => (p || '').trim()).filter((p) => p.length > 0);
     if (cleaned.length === 0) throw new Error('addTasks: no valid prompts');
     const full = SessionManager.getSessionFull(sessionId);
@@ -268,6 +269,7 @@ export class TaskQueueStruct {
   // 只允许删 pending，running/done/error/stopped 不可删（运行中请用 stop）
   static removeTask(sessionId: string, taskId: string): void {
     if (!sessionId) throw new Error(`removeTask: invalid sessionId=${sessionId}`);
+    sessionId = SessionManager.liveId(sessionId);
     if (!taskId) throw new Error(`removeTask: invalid taskId=${taskId}`);
     const session = SessionManager.getSession(sessionId);
     const task = session.tasks.find((t) => t.id === taskId);
@@ -282,6 +284,7 @@ export class TaskQueueStruct {
   // 一次删除多个 pending 任务；非 pending / 不存在的 id 自动跳过，逐个广播移除
   static removeTasks(sessionId: string, taskIds: string[]): void {
     if (!sessionId) throw new Error(`removeTasks: invalid sessionId=${sessionId}`);
+    sessionId = SessionManager.liveId(sessionId);
     if (!Array.isArray(taskIds) || taskIds.length === 0)
       throw new Error('removeTasks: no taskIds');
     const session = SessionManager.getSession(sessionId);
@@ -299,6 +302,7 @@ export class TaskQueueStruct {
   // 只允许改 pending 任务的 prompt；空文案拒绝
   static updateTask(sessionId: string, taskId: string, prompt: string): void {
     if (!sessionId) throw new Error(`updateTask: invalid sessionId=${sessionId}`);
+    sessionId = SessionManager.liveId(sessionId);
     if (!taskId) throw new Error(`updateTask: invalid taskId=${taskId}`);
     const cleaned = (prompt || '').trim();
     if (!cleaned) throw new Error('updateTask: empty prompt');
@@ -314,6 +318,7 @@ export class TaskQueueStruct {
   // held=true：调度器跳过该任务；held=false：解除并触发调度（可能立即执行）
   static setHold(sessionId: string, taskId: string, held: boolean): void {
     if (!sessionId) throw new Error(`setHold: invalid sessionId=${sessionId}`);
+    sessionId = SessionManager.liveId(sessionId);
     if (!taskId) throw new Error(`setHold: invalid taskId=${taskId}`);
     const session = SessionManager.getSession(sessionId);
     const task = session.tasks.find((t) => t.id === taskId);
@@ -330,6 +335,7 @@ export class TaskQueueStruct {
   private static _stopping = new Map<string, NodeJS.Timeout>();
 
   static stopCurrent(sessionId: string): number {
+    sessionId = SessionManager.liveId(sessionId);
     const taskId = this._currentRunningTaskId(sessionId);
     if (!taskId) return 0;
     const session = SessionManager.getSession(sessionId);
@@ -357,6 +363,7 @@ export class TaskQueueStruct {
   // ── 调度骨架：pauseFlow ────────────────────────────────────────────
   // 暂停任务流：停止当前任务且不再执行后续（保留 pending 等待继续）
   static pauseFlow(sessionId: string): void {
+    sessionId = SessionManager.liveId(sessionId);
     this._capped.delete(sessionId);
     this._setPaused(sessionId, true);
     const taskId = this._currentRunningTaskId(sessionId);
@@ -380,6 +387,7 @@ export class TaskQueueStruct {
   // ── 调度骨架：resumeFlow ───────────────────────────────────────────
   // 继续任务流：解除暂停并触发调度
   static resumeFlow(sessionId: string): void {
+    sessionId = SessionManager.liveId(sessionId);
     this._capped.delete(sessionId);
     this._setPaused(sessionId, false);
     this._tick(sessionId);
