@@ -1,3 +1,4 @@
+import { OfficialAccounts } from '../helper/OfficialAccounts';
 import { MultiEngine } from '../logic_realize/MultiEngine';
 // HTTP + WebSocket 服务（入口层）：只接收请求、转发给 logic_realize，不写业务逻辑
 import express, { Request, Response } from 'express';
@@ -331,15 +332,24 @@ export class Server {
       this._wrapAsync(res, 'net.quick', async () => ({ anthropic: await Connectivity.quick() })),
     );
 
+    for (const engine of ['claude', 'codex'] as const) {
+      app.post('/api/' + engine + '/auth/switch', (req, res) =>
+        this._wrap(res, engine + '.switch', () => {
+          const login = engine === 'claude' ? ClaudeLogin : CodexLogin;
+          if (login.signingIn()) throw Error('请先完成或取消登录 / Sign-in pending');
+          return OfficialAccounts.switchTo(engine, req.body.id);
+        }));
+    }
+
     // ── Claude Code 账号登录（原版订阅）──
     // 网页端全程可完成：起流程 → 拿到授权链接 → 用户在浏览器授权 → 把授权码粘回来
     app.get('/api/claude/auth/status', (_req, res) =>
-      this._wrapAsync(res, 'claude.authStatus', () => ClaudeLogin.status()),
+      this._wrapAsync(res, 'claude.authStatus', async () => ({ ...await ClaudeLogin.status(), profiles: OfficialAccounts.list('claude') })),
     );
     app.get('/api/claude/auth/session', (_req, res) => this._ok(res, ClaudeLogin.session()));
     app.post('/api/claude/auth/login', (req, res) =>
       this._wrapAsync(res, 'claude.authLogin', () =>
-        ClaudeLogin.start(req.body.mode === 'console' ? 'console' : 'claudeai'),
+        ClaudeLogin.start(req.body.mode === 'console' ? 'console' : 'claudeai', req.body.mode === 'console' ? undefined : req.body.label),
       ),
     );
     app.post('/api/claude/auth/code', (req, res) =>
@@ -467,12 +477,12 @@ export class Server {
     // ── Codex 账号登录（原版订阅 / API Key）──
     // 与 claude 同一套思路：起流程 → 拿到链接+短码 → 用户在浏览器里填码 → 自动完成（不需要粘任何东西回来）
     app.get('/api/codex/auth/status', (_req, res) =>
-      this._wrapAsync(res, 'codex.authStatus', () => CodexLogin.status()),
+      this._wrapAsync(res, 'codex.authStatus', async () => ({ ...await CodexLogin.status(), profiles: OfficialAccounts.list('codex') })),
     );
     app.get('/api/codex/auth/session', (_req, res) => this._ok(res, CodexLogin.session()));
     app.post('/api/codex/auth/login', (req, res) =>
       this._wrapAsync(res, 'codex.authLogin', () =>
-        CodexLogin.start(req.body.mode === 'apiKey' ? 'apiKey' : 'chatgpt', String(req.body.apiKey || '')),
+        CodexLogin.start(req.body.mode === 'apiKey' ? 'apiKey' : 'chatgpt', String(req.body.apiKey || ''), req.body.mode === 'apiKey' ? undefined : req.body.label),
       ),
     );
     app.post('/api/codex/auth/cancel', (_req, res) =>

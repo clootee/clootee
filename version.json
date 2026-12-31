@@ -1,10 +1,10 @@
 {
-  "version": "3.1.76",
+  "version": "3.1.77",
   "minVersion": "2.0.0",
   "force": false,
-  "releasedAt": "2026-12-30",
+  "releasedAt": "2026-12-31",
   "notesI18n": {
-    "zh": "刷新只显示列表，点开后加载正文。加快队列恢复，分块读取聊天记录，支持最多 50 个并发任务。",
-    "en": "Load conversations on selection, restore queues in one batch, stream history files and support up to 50 concurrent tasks."
+    "zh": "Linux 同用户运行时支持分别添加和切换 Claude Code 与 Codex 官方订阅账号。",
+    "en": "Add and switch Claude Code and Codex subscription accounts on Linux when running as the same user."
   }
 }

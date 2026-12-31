@@ -1,13 +1,11 @@
+import { OfficialAccounts } from '../helper/OfficialAccounts';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as os from 'os';
 import { execFileSync } from 'child_process';
 import { EngineConfig } from '../logic_realize/EngineConfig';
 import { ClaudeLogin } from '../logic_realize/ClaudeLogin';
 import { Settings } from '../logic_realize/Settings';
 import { HttpJson } from './HttpJson';
-import { CodexStoreHelper } from './CodexStoreHelper';
-import { ClaudeStoreHelper } from './ClaudeStoreHelper';
 import { AntigravityUsage } from './AntigravityUsage';
 import { AntigravityBin } from './AntigravityBin';
 
@@ -22,7 +20,7 @@ export class SubscriptionUsage {
       // 反重力默认就是 official，没装 agy 的用户不该多出一张「未安装」卡片
       ...(config.antigravity?.provider === 'official' && AntigravityBin.find(Settings.effectiveHomeDir()) ? ['Antigravity'] : []),
     ];
-    const key = JSON.stringify([Settings.effectiveHomeDir(), names]);
+    const key = JSON.stringify([OfficialAccounts.dir('claude'), OfficialAccounts.dir('codex'), names]);
     const cached = this.cache.get(key);
     if (cached && Date.now() - cached.at < 120000) return cached.data;
     if (this.pending.has(key)) return this.pending.get(key);
@@ -39,7 +37,7 @@ export class SubscriptionUsage {
   private static claudeToken(home: string): string | undefined {
     let raw: string;
     try {
-      raw = fs.readFileSync(path.join(ClaudeStoreHelper.configDir(home), '.credentials.json'), 'utf8');
+      raw = fs.readFileSync(path.join(home, '.credentials.json'), 'utf8');
     } catch (e: any) {
       if (e?.code !== 'ENOENT') throw e;
       if (process.platform !== 'darwin') throw Object.assign(new Error('no-credentials'), { code: 'no-credentials' });
@@ -49,13 +47,16 @@ export class SubscriptionUsage {
   }
   // Claude Code 只在自己发请求时续期（access token 约 8 小时过期）；一段时间没跑任务，
   // 文件里的 token 就已过期，余量接口一直 401。这里按 CLI 同样的方式用 refresh token 续期并写回。
-  private static refreshing?: Promise<string | undefined>;
+  private static refreshing = new Map<string, Promise<string | undefined>>();
   private static refreshClaudeToken(home: string, force: boolean): Promise<string | undefined> {
-    this.refreshing ??= this.doRefreshClaudeToken(home, force).finally(() => { this.refreshing = undefined; });
-    return this.refreshing;
+    const pending = this.refreshing.get(home);
+    if (pending) return pending;
+    const request = this.doRefreshClaudeToken(home, force).finally(() => this.refreshing.delete(home));
+    this.refreshing.set(home, request);
+    return request;
   }
   private static async doRefreshClaudeToken(home: string, force: boolean): Promise<string | undefined> {
-    const file = path.join(ClaudeStoreHelper.configDir(home), '.credentials.json');
+    const file = path.join(home, '.credentials.json');
     if (!fs.existsSync(file)) return undefined; // macOS 钥匙串由 CLI 自己维护
     for (let attempt = 0; attempt < 2; attempt++) {
       const json = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -95,11 +96,11 @@ export class SubscriptionUsage {
     if (name === 'Antigravity') return AntigravityUsage.read();
     const rows: { label: string; remaining: number; reset?: string }[] = [];
     try {
-      const home = Settings.effectiveHomeDir() || os.homedir();
+      const home = OfficialAccounts.dir(name === 'Claude' ? 'claude' : 'codex');
       let token: string | undefined;
       let account: string | undefined;
       if (name === 'ChatGPT') {
-        const auth = JSON.parse(fs.readFileSync(path.join(CodexStoreHelper.codexHome(home), 'auth.json'), 'utf8'));
+        const auth = JSON.parse(fs.readFileSync(path.join(home, 'auth.json'), 'utf8'));
         token = auth.tokens?.access_token;
         account = auth.tokens?.account_id;
       } else {

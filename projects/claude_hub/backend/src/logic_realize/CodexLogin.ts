@@ -1,3 +1,4 @@
+import { OfficialAccounts } from '../helper/OfficialAccounts';
 // Codex 登录（实现）：起 `codex login --device-auth`（订阅）或 `codex login --with-api-key`（按量付费）。
 //
 // device-auth 全程不需要往子进程 stdin 写任何东西——用户在浏览器里填完短码，codex 自己轮询到、自动退出。
@@ -22,6 +23,7 @@ import { Settings } from './Settings';
 const LOG_MAX = 200;
 
 export class CodexLogin extends CodexLoginStruct {
+  static signingIn() { return !!this._proc; }
   private static _proc: ChildProcess | null = null;
   private static _state: CodexLoginSession = CodexLogin._empty();
   private static _raw = '';
@@ -66,7 +68,7 @@ export class CodexLogin extends CodexLoginStruct {
       execFile(
         wrapped.bin,
         wrapped.args,
-        { timeout: 15000, windowsHide: true, encoding: 'utf-8' },
+        { env: { ...process.env, ...OfficialAccounts.env('codex') }, timeout: 15000, windowsHide: true, encoding: 'utf-8' },
         (err, stdout, stderr) => {
           const text = AuthUrl.clean(String(stdout || '') + String(stderr || '')).trim();
           if (!err) {
@@ -92,10 +94,10 @@ export class CodexLogin extends CodexLoginStruct {
     this._push();
   }
 
-  protected static _spawnChatgpt(): void {
+  protected static _spawnChatgpt(label?: string): void {
     const r = CodexBin.resolve(AppConfig.CODEX_BIN, false);
     const args = [...r.prefixArgs, 'login', '--device-auth'];
-    this._spawn(r.bin, args);
+    this._spawn(r.bin, args, label);
   }
 
   protected static _spawnApiKey(key: string): void {
@@ -111,23 +113,36 @@ export class CodexLogin extends CodexLoginStruct {
 
   // 登录切到与任务执行同一个用户（见 CodexRunnerStruct 同样的 RunAsUser.wrap），
   // 否则会出现"以 root 登录成功，但任务实际以 claudeuser 运行、读不到凭据"的错位。
-  private static _spawn(rawBin: string, rawArgs: string[]): ChildProcess {
+  private static _spawn(rawBin: string, rawArgs: string[], label?: string): ChildProcess {
     const { bin, args } = RunAsUser.wrap(rawBin, rawArgs, Settings.runAsUser());
     Logger.info('CodexLogin', 'spawn', { bin, args: args.map((a) => (a.length > 40 ? '<redacted>' : a)) });
+    const pending = label === undefined ? undefined : OfficialAccounts.prepare('codex', label);
     const child = spawn(bin, args, {
       shell: false,
       windowsHide: true,
-      env: process.env,
+      env: { ...process.env, ...(pending?.env || OfficialAccounts.env('codex')) },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this._proc = child;
     child.stdin?.on('error', () => undefined);
     child.stdout?.setEncoding('utf-8');
     child.stderr?.setEncoding('utf-8');
-    child.stdout?.on('data', (c: string) => this._absorb(c));
-    child.stderr?.on('data', (c: string) => this._absorb(c));
-    child.on('error', (e) => this._fail(RunDiag.explain(e, bin)));
-    child.on('close', (code) => this._onClose(code));
+    child.stdout?.on('data', (c: string) => child === this._proc && this._absorb(c));
+    child.stderr?.on('data', (c: string) => child === this._proc && this._absorb(c));
+    child.on('error', (e) => child === this._proc && this._fail(RunDiag.explain(e, bin)));
+    child.on('close', (code) => {
+      const current = child === this._proc;
+      try {
+        pending?.finish(current && code === 0);
+      } catch {
+        if (current) {
+          this._proc = null;
+          this._fail('无法保存订阅账号 / Could not save subscription account');
+        }
+        return;
+      }
+      if (current) this._onClose(code);
+    });
     return child;
   }
 

@@ -1,3 +1,4 @@
+import { OfficialAccounts } from '../helper/OfficialAccounts';
 import { Paths } from '../paths';
 // Codex 执行器（实现）：填充参数组装与 codex --json 事件解析细节。
 import { CodexRunnerStruct, CodexTurnWatch } from '../logic_struct/CodexRunnerStruct';
@@ -25,7 +26,7 @@ export class CodexRunner extends CodexRunnerStruct {
     }
     let codexAuth = '';
     try {
-      const auth = JSON.parse(fs.readFileSync(path.join(home, 'auth.json'), 'utf8'));
+      const auth = JSON.parse(fs.readFileSync(path.join(OfficialAccounts.dir('codex'), 'auth.json'), 'utf8'));
       codexAuth = String(auth.auth_mode || (auth.tokens ? 'chatgpt' : auth.OPENAI_API_KEY ? 'apikey' : '')).toLowerCase();
     } catch { /* 未登录 */ }
     return { model: model || CODEX_DEFAULT_MODEL, codexAuth };

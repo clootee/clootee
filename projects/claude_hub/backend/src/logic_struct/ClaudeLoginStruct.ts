@@ -75,7 +75,7 @@ export class ClaudeLoginStruct {
   }
 
   // ── 开始登录：起进程并等待授权链接 ──
-  static async start(mode: LoginMode = 'claudeai'): Promise<LoginSession> {
+  static async start(mode: LoginMode = 'claudeai', label?: string): Promise<LoginSession> {
     if (mode !== 'claudeai' && mode !== 'console')
       throw new Error(`ClaudeLoginStruct.start: invalid mode=${mode}`);
     const bin = this._binInfo();
@@ -83,7 +83,7 @@ export class ClaudeLoginStruct {
       throw new Error('ClaudeLoginStruct.start: claude 命令未找到，请先在「运行环境」里安装 Claude Code');
     this._killProc();          // 上一次没走完的登录先收掉，避免两个进程抢 stdin
     this._reset(mode);
-    this._spawn(mode);
+    this._spawn(mode, label);
     await this._waitUrl(LOGIN_URL_TIMEOUT_MS);
     return this.session();
   }
@@ -156,7 +156,7 @@ export class ClaudeLoginStruct {
   protected static _reset(_mode: LoginMode): void {
     throw new Error('ClaudeLoginStruct._reset: Not implemented');
   }
-  protected static _spawn(_mode: LoginMode): void {
+  protected static _spawn(_mode: LoginMode, _label?: string): void {
     throw new Error('ClaudeLoginStruct._spawn: Not implemented');
   }
   protected static _waitUrl(_timeoutMs: number): Promise<void> {

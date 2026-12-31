@@ -68,7 +68,7 @@ export class CodexLoginStruct {
   // ── 开始登录 ──
   // mode='chatgpt'：起 device-auth 流程，等到链接+短码就返回（不阻塞到登录完成，完成态靠推送/轮询）。
   // mode='apiKey' ：apiKey 必填，写进去后一路等到 codex 落盘再返回。
-  static async start(mode: LoginMode = 'chatgpt', apiKey = ''): Promise<CodexLoginSession> {
+  static async start(mode: LoginMode = 'chatgpt', apiKey = '', label?: string): Promise<CodexLoginSession> {
     if (mode !== 'chatgpt' && mode !== 'apiKey')
       throw new Error(`CodexLoginStruct.start: invalid mode=${mode}`);
     const bin = this._binInfo();
@@ -83,7 +83,7 @@ export class CodexLoginStruct {
       await this._waitExit(LOGIN_FINISH_TIMEOUT_MS);
       return this.session();
     }
-    this._spawnChatgpt();
+    this._spawnChatgpt(label);
     await this._waitUrl(LOGIN_URL_TIMEOUT_MS);
     return this.session();
   }
@@ -119,7 +119,7 @@ export class CodexLoginStruct {
   protected static _reset(_mode: LoginMode): void {
     throw new Error('CodexLoginStruct._reset: Not implemented');
   }
-  protected static _spawnChatgpt(): void {
+  protected static _spawnChatgpt(_label?: string): void {
     throw new Error('CodexLoginStruct._spawnChatgpt: Not implemented');
   }
   protected static _spawnApiKey(_key: string): void {

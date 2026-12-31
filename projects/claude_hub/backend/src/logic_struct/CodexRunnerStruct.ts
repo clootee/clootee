@@ -1,3 +1,4 @@
+import { OfficialAccounts } from '../helper/OfficialAccounts';
 import { EngineConfig } from '../logic_realize/EngineConfig';
 import { KimiProxy } from '../logic_realize/KimiProxy';
 import { MultiEngine } from '../logic_realize/MultiEngine';
@@ -201,7 +202,8 @@ export class CodexRunnerStruct {
       prompt,
       useShell,
       AppConfig.ENGINE_SILENCE_WARN_MS,
-      { ...ExternalEnv.build(RootManager.ensureExternalApi(session.rootId), session.id),
+      { ...(EngineConfig.get().codex.provider === 'official' ? OfficialAccounts.env('codex') : {}),
+        ...ExternalEnv.build(RootManager.ensureExternalApi(session.rootId), session.id),
         ...((session.multiGroup || EngineConfig.hasOverride('codex')) && EngineConfig.get().codex.provider !== 'official' ? { CLOOTEE_DIVIDE_KEY: KimiProxy.registerEngine(EngineConfig.get().codex) } : {}) },
     );
     return handle;

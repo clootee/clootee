@@ -136,6 +136,60 @@ function bindNetCheck(el, o) {
 //  二、Claude 账号登录
 // ══════════════════════════════════════════════════════════════════════
 
+function mountOfficialAccounts(el, engine, auth, flow, opts) {
+  const profiles = auth?.profiles;
+  if (!opts?.forceOfficial || !profiles || !auth.cliFound ||
+      (flow && !['idle', 'failed', 'canceled'].includes(flow.phase))) return;
+  const claude = engine === 'claude';
+  const panel = document.createElement('div');
+  panel.className = 'cl';
+  panel.innerHTML = `<div class="cl-h"><b>${T('officialAccounts')}</b></div>
+    <div class="cl-acts">${profiles.accounts.map(a =>
+      `<button type="button" class="hc-btn${a.id === profiles.active ? ' hc-btn-alt' : ''}" data-profile="${escapeHtml(a.id)}"
+        ${a.id === profiles.active ? 'disabled aria-current="true"' : ''}>${a.id === profiles.active ? '✓ ' : ''}${escapeHtml(a.label || T('defaultAccount'))}</button>`
+    ).join('')}</div>
+    <div class="cl-code"><input maxlength="48" autocomplete="off" aria-label="${T('accountLabel')}" placeholder="${T('accountLabel')}">
+      <button type="button" class="hc-btn hc-btn-primary" data-add>${T('accountAdd')}</button></div>
+    <div class="cl-note">${T('accountSwitchHint')}</div><div class="cl-err" role="alert"></div>`;
+  el.prepend(panel);
+  const input = panel.querySelector('input');
+  const error = panel.querySelector('[role=alert]');
+  panel.querySelector('[data-add]').onclick = () => {
+    const label = input.value.trim();
+    if (!label || profiles.accounts.some(a => (a.label || T('defaultAccount')) === label)) {
+      error.textContent = T('accountNameRequired');
+      input.focus();
+      return;
+    }
+    if (claude) {
+      Health.loginMode = 'claudeai';
+      startClaudeLogin(label);
+    } else {
+      Health.cxMode = 'chatgpt';
+      startCodexLogin(label);
+    }
+  };
+  for (const button of panel.querySelectorAll('[data-profile]:enabled')) {
+    button.onclick = async () => {
+      for (const b of panel.querySelectorAll('button')) b.disabled = true;
+      try {
+        await api('/api/' + engine + '/auth/switch', { id: button.dataset.profile });
+        if (claude) {
+          Health.login = null;
+          await renderClaudeLogin(el, opts);
+        } else {
+          Health.cxLogin = null;
+          await renderCodexLogin(el, opts);
+        }
+        refreshSubscriptionUsage();
+      } catch (e) {
+        error.textContent = e.message;
+        for (const b of panel.querySelectorAll('button:not([aria-current])')) b.disabled = false;
+      }
+    };
+  }
+}
+
 // 在 el 里渲染登录卡片（自动先拉一次状态）。
 // opts.onLoggedIn() —— 登录成功后回调（引导页据此放行「下一步」）
 async function renderClaudeLogin(el, opts) {
@@ -163,6 +217,7 @@ function paintClaudeLogin() {
   stashLoginInputs();
   el.innerHTML = claudeLoginHtml(Health.auth || {}, Health.login);
   bindClaudeLogin(el);
+  mountOfficialAccounts(el, 'claude', Health.auth, Health.login, Health.loginOpts);
 }
 
 // 重绘会把输入框连同内容一起换掉：先把用户已经粘进去的东西存起来，渲染时再填回去
@@ -358,7 +413,8 @@ function reopenClaudeAuthPage() {
   if (msg) msg.textContent = T('clReopened');
 }
 
-async function startClaudeLogin() {
+async function startClaudeLogin(label) {
+  if (typeof label !== 'string') label = undefined;
   if (Health.busy) return;
   Health.busy = true;
   Health.loginWay = 'code';
@@ -367,7 +423,7 @@ async function startClaudeLogin() {
   Health.login = { phase: 'starting', url: '', message: T('clStarting'), log: [], error: '' };
   paintClaudeLogin();
   try {
-    Health.login = await api('/api/claude/auth/login', { mode: Health.loginMode === 'console' ? 'console' : 'claudeai' });
+    Health.login = await api('/api/claude/auth/login', { label, mode: Health.loginMode === 'console' ? 'console' : 'claudeai' });
   } catch (e) {
     Health.login = { phase: 'failed', url: '', message: '', log: [], error: e.message || '' };
   } finally {
@@ -408,7 +464,7 @@ async function submitClaudeCode() {
   try {
     Health.auth = await api('/api/claude/auth/status');
   } catch { /* 保留上一次状态 */ }
-  if (Health.auth && Health.auth.loggedIn) {
+  if (Health.login?.phase === 'done' && Health.auth?.loggedIn) {
     Health.login = null;
     Health.loginCode = '';
     Health.loginLink = '';
@@ -432,6 +488,12 @@ async function cancelClaudeLogin() {
 // WebSocket 推来的登录进度（kind='claudeLogin'）：没有 sessionId，必须在按会话过滤之前处理
 function onClaudeLoginEvent(e) {
   if (!Health.loginBox) return;
+  if (e.phase === 'done' && Health.loginOpts?.forceOfficial) {
+    Health.login = null;
+    renderClaudeLogin(Health.loginBox, Health.loginOpts);
+    refreshSubscriptionUsage();
+    return;
+  }
   const prev = Health.login || { log: [] };
   Health.login = {
     phase: e.phase,
@@ -485,6 +547,7 @@ function paintCodexLogin() {
   if (key) Health.cxKey = key.value;
   el.innerHTML = codexLoginHtml(Health.cxAuth || {}, Health.cxLogin);
   bindCodexLogin(el);
+  mountOfficialAccounts(el, 'codex', Health.cxAuth, Health.cxLogin, Health.cxLoginOpts);
 }
 
 function codexLoginHtml(a, s) {
@@ -585,7 +648,8 @@ function bindCodexLogin(el) {
   if (keyInput) keyInput.onkeydown = (ev) => { if (ev.key === 'Enter') startCodexLogin(); };
 }
 
-async function startCodexLogin() {
+async function startCodexLogin(label) {
+  if (typeof label !== 'string') label = undefined;
   if (Health.cxBusy) return;
   const mode = Health.cxMode === 'apiKey' ? 'apiKey' : 'chatgpt';
   let apiKey = '';
@@ -603,15 +667,16 @@ async function startCodexLogin() {
   Health.cxLogin = { phase: 'starting', mode, url: '', code: '', message: T('cxStarting'), log: [], error: '' };
   paintCodexLogin();
   try {
-    Health.cxLogin = await api('/api/codex/auth/login', { mode, apiKey });
+    Health.cxLogin = await api('/api/codex/auth/login', { label, mode, apiKey });
   } catch (e) {
     Health.cxLogin = { ...(Health.cxLogin || {}), phase: 'failed', error: e.message || '' };
   }
   Health.cxBusy = false;
+  if (Health.cxLogin?.phase !== 'done') { paintCodexLogin(); return; }
   try {
     Health.cxAuth = await api('/api/codex/auth/status');
   } catch { /* 保留上一次状态 */ }
-  if (Health.cxAuth && Health.cxAuth.loggedIn) {
+  if (Health.cxLogin?.phase === 'done' && Health.cxAuth?.loggedIn) {
     Health.cxLogin = null;
     Health.cxKey = '';
     // 登录成功即代表用户要用「原版 ChatGPT」这一档：把 config.toml 档位切过去，
@@ -636,6 +701,12 @@ async function cancelCodexLogin() {
 // WebSocket 推来的登录进度（kind='codexLogin'）：没有 sessionId，必须在按会话过滤之前处理
 function onCodexLoginEvent(e) {
   if (!Health.cxLoginBox) return;
+  if (e.phase === 'done' && Health.cxLoginOpts?.forceOfficial) {
+    Health.cxLogin = null;
+    renderCodexLogin(Health.cxLoginBox, Health.cxLoginOpts);
+    refreshSubscriptionUsage();
+    return;
+  }
   const prev = Health.cxLogin || { log: [] };
   Health.cxLogin = {
     phase: e.phase,

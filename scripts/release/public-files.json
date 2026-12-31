@@ -101,6 +101,8 @@
     "scripts/release/desktop/preload.cjs",
     "scripts/release/launcher.test.cjs",
     "scripts/release/session-list.test.cjs",
+    "scripts/release/session-twin.test.cjs",
+    "scripts/release/official-accounts.test.cjs",
     "scripts/release/session-pagination.test.cjs",
     "scripts/release/directory-visibility.test.cjs",
     "scripts/release/task-concurrency.test.cjs",

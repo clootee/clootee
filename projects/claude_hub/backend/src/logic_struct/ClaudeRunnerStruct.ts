@@ -1,3 +1,4 @@
+import { OfficialAccounts } from '../helper/OfficialAccounts';
 import { MultiEngine } from '../logic_realize/MultiEngine';
 // Claude 执行器（调度骨架）：对单个任务调用本地 claude CLI，流式解析事件
 // 不负责排队/调度，只负责"运行一个任务并把事件吐出去"
@@ -183,6 +184,7 @@ export class ClaudeRunnerStruct {
       {
         ...Object.fromEntries(MANAGED_ENV_KEYS.map(k => [k, ''])),
         ...EngineConfig.claudeEnv(),
+        ...(EngineConfig.get().claude.provider === 'official' ? OfficialAccounts.env('claude') : {}),
         ...ExternalEnv.build(RootManager.ensureExternalApi(session.rootId), session.id),
         // 默认服务商 clootee：给请求带上本轮任务的标签，供「本次花了多少」精确汇总（别家服务商时为空）
         ...ConsoleAccount.runEnv(session),

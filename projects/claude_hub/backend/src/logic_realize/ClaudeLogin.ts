@@ -1,3 +1,4 @@
+import { OfficialAccounts } from '../helper/OfficialAccounts';
 // Claude Code 登录（实现）：起 `claude auth login`、抠链接、把授权码写回 stdin。
 //
 // 为什么不用 ProcessSpawner：它写完 stdin 就 end()，而这里必须**先等链接、稍后再写授权码**，
@@ -27,6 +28,7 @@ import { Settings } from './Settings';
 const LOG_MAX = 200;
 
 export class ClaudeLogin extends ClaudeLoginStruct {
+  static signingIn() { return !!this._proc; }
   private static _proc: ChildProcess | null = null;
   private static _state: LoginSession = ClaudeLogin._empty();
   private static _raw = '';
@@ -72,7 +74,7 @@ export class ClaudeLogin extends ClaudeLoginStruct {
       execFile(
         wrapped.bin,
         wrapped.args,
-        { timeout: 25000, windowsHide: true, encoding: 'utf-8' },
+        { env: { ...process.env, ...OfficialAccounts.env('claude') }, timeout: 25000, windowsHide: true, encoding: 'utf-8' },
         (err, stdout, stderr) => {
           const text = String(stdout || '') + String(stderr || '');
           const json = this._parseJson(text);
@@ -115,17 +117,18 @@ export class ClaudeLogin extends ClaudeLoginStruct {
     this._push();
   }
 
-  protected static _spawn(mode: LoginMode): void {
+  protected static _spawn(mode: LoginMode, label?: string): void {
     const r = ClaudeBin.resolve(AppConfig.CLAUDE_BIN, false);
     const cliArgs = [...r.prefixArgs, 'auth', 'login', mode === 'console' ? '--console' : '--claudeai'];
     // 登录也要切到与任务执行同一个用户（见 execute 侧同样的 RunAsUser.wrap），
     // 否则会出现"以 root 登录成功，但任务实际以 claudeuser 运行、读不到凭据"的错位。
     const { bin, args } = RunAsUser.wrap(r.bin, cliArgs, Settings.runAsUser());
     Logger.info('ClaudeLogin', 'spawn', { bin, args });
+    const pending = label === undefined ? undefined : OfficialAccounts.prepare('claude', label);
     const child = spawn(bin, args, {
       shell: false,
       windowsHide: true,
-      env: process.env,
+      env: { ...process.env, ...(pending?.env || OfficialAccounts.env('claude')) },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this._proc = child;
@@ -133,10 +136,22 @@ export class ClaudeLogin extends ClaudeLoginStruct {
     child.stdin?.on('error', () => undefined);
     child.stdout?.setEncoding('utf-8');
     child.stderr?.setEncoding('utf-8');
-    child.stdout?.on('data', (c: string) => this._absorb(c));
-    child.stderr?.on('data', (c: string) => this._absorb(c));
-    child.on('error', (e) => this._fail(RunDiag.explain(e, bin)));
-    child.on('close', (code) => this._onClose(code));
+    child.stdout?.on('data', (c: string) => child === this._proc && this._absorb(c));
+    child.stderr?.on('data', (c: string) => child === this._proc && this._absorb(c));
+    child.on('error', (e) => child === this._proc && this._fail(RunDiag.explain(e, bin)));
+    child.on('close', (code) => {
+      const current = child === this._proc;
+      try {
+        pending?.finish(current && code === 0);
+      } catch {
+        if (current) {
+          this._proc = null;
+          this._fail('无法保存订阅账号 / Could not save subscription account');
+        }
+        return;
+      }
+      if (current) this._onClose(code);
+    });
   }
 
   // 吞掉一段输出：记日志 → 抠链接 → 判断是否在等授权码
